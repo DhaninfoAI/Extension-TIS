@@ -283,6 +283,14 @@ body.unsupported main > :not(#platformNote), body.unsupported #pageBar, body.uns
 .undo-btn { background: var(--inverse-ink); color: var(--inverse); border: 0; border-radius: 8px; padding: 5px 12px; font-weight: 600; cursor: pointer; }
 .undo-btn:hover { opacity: .9; }
 .undo-link { background: none; border: 0; color: var(--inverse-muted); cursor: pointer; padding: 4px 6px; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
+/* 1 s after an Apply the bar folds into a small corner pill; hover or keyboard focus opens it again
+   (:focus-visible, not :focus-within, so a mouse click on Undo doesn't keep it open) */
+.undo-short { display: none; }
+.undo-bar.is-mini:not(:hover):not(:has(:focus-visible)) { margin-left: auto; width: max-content; padding: 5px 5px 5px 12px; gap: 8px; border-radius: 999px; opacity: .92; }
+.undo-bar.is-mini:not(:hover):not(:has(:focus-visible)) .undo-long,
+.undo-bar.is-mini:not(:hover):not(:has(:focus-visible)) .undo-link { display: none; }
+.undo-bar.is-mini:not(:hover):not(:has(:focus-visible)) .undo-short { display: inline; }
+.undo-bar.is-mini:not(:hover):not(:has(:focus-visible)) .undo-btn { border-radius: 999px; padding: 4px 10px; }
 
 /* footer (NSR layout) */
 .footer { position: sticky; bottom: 0; z-index: 6; display: flex; justify-content: space-between; align-items: center; gap: 8px;

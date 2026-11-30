@@ -3,6 +3,20 @@
 > Last updated 2026-11-05 (v0.4.0). The single list of open work: click-saving ideas + the improvement list (§ at the end). When something here is built, move it to "Built"
 > and note it in `FRONTEND_SPEC.md` §2.8 / `ARCHITECTURE.md` §2a.
 
+## Built (2026-11-25, changed 2026-11-30): undo bar folds into a small pill after 1 s
+
+The "N changes applied in EZ, not saved yet" bar stayed full width over the list the whole time, which kept getting in the
+way. It now shows in full for 1 s after each Apply (and on reopening the panel), then folds into a small corner
+pill "N unsaved · ↶ Undo". Hover or keyboard focus opens the full bar (Undo all) again; a mouse click on Undo doesn't
+keep it open (`:focus-visible`, not `:focus-within`). Still always visible while changes are unsaved, so the reviewer
+doesn't forget EZ's Save. `sidepanel.js` `renderUndoBar`, `.undo-bar.is-mini`. (2026-11-25 it was 3 s; 2026-11-30 the
+user asked for 1 s.)
+
+Same day: after an Apply, three things said the same (a toast "Applied in EZ: … Undo", the card's "Applied in EZ · Undo
+· Save in EZ to keep it", and the bar). Now one each: the card keeps "Applied in EZ · Undo" (which finding), the bar
+says "not saved yet" (showing for 1 s is the confirmation). The Apply toast (also the bulk rec-photo one) and
+the card's "Save in EZ to keep it" are gone; Undo still shows its own short toast.
+
 ## Built (2026-11-13): hand an account over to the customer
 
 `backend/scripts/hand-over.mjs` (run on the server with the service stopped, dry run unless `--apply`): new email for

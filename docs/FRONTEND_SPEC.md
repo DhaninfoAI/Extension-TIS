@@ -241,8 +241,11 @@ Plus a separate **web admin** for TIS managers (rules, hazard library, analytics
   question is on another form, the panel opens that form and scrolls once it loads. A rec box on the
   General Form jumps to the question that triggers it. Photo-only findings open the photo viewer on the
   page (lightbox when the order is not open in EZ). Keyboard: Tab to a card, Enter.
-- **Undo** (built): toast "Applied in EZ … Undo" after every Apply, per-card Undo, and a sticky bar
-  "N changes applied in EZ, not saved yet · ↶ Undo · Undo all" above the footer. Undo restores the
+- **Undo** (built): per-card "Applied in EZ · Undo" and a sticky bar (no toast on Apply since 2026-11-25: the card
+  and the bar already say it; the toast is kept only for "No rec photos could be set on this page")
+  "N changes applied in EZ, not saved yet · ↶ Undo · Undo all" above the footer. The full bar shows for 1 s
+  after each Apply (and on reopening the panel), then folds into a small corner pill "N unsaved · ↶ Undo";
+  hover or keyboard focus opens the full bar again (2026-11-30). Undo restores the
   values captured at Apply time, so it still works after the panel was closed or the page reloaded.
 - **Footer** (same layout as the NSR extension): connection dot + status (Online / Working… /
   Backend offline / Review failed) on the left, Boost logo | version on the right.

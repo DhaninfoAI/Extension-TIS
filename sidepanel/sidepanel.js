@@ -535,7 +535,7 @@ function card(i, { compact = false } = {}) {
   const evForms = new Set((i.evidence?.fields || []).slice(0, 3).map(k => formFor(k)?.formId).filter(Boolean).map(String));
   const fields = (i.evidence?.fields || []).slice(0, 3).map(k => `<button data-act="focus" data-key="${esc(k)}" title="${esc(secFull(formFor(k)?.section))}">↗ ${esc(formFor(k)?.form ? secName(formFor(k).section).slice(0, 34) : 'Show')}</button>`).join('');
   let actions = '';
-  if (st.status === 'applied') actions = `<span class="state">Applied in EZ</span><button class="link sm" data-act="undo" data-id="${esc(i.id)}">Undo</button><span class="why">Save in EZ to keep it</span>`;
+  if (st.status === 'applied') actions = `<span class="state">Applied in EZ</span><button class="link sm" data-act="undo" data-id="${esc(i.id)}">Undo</button>`;
   else if (st.status === 'dismissed') actions = `<span class="why">Dismissed: ${esc(REASONS.find(r => r[0] === st.reason)?.[1] || st.reason)}</span><button class="link sm" data-act="restore" data-id="${esc(i.id)}">Restore</button>`;
   else if (i.status === 'fail') actions = [
     writes.length ? (canApply ? `<button class="primary sm" data-act="apply" data-id="${esc(i.id)}">Apply</button>`
@@ -739,7 +739,7 @@ function draftBlock(i) {
   const canApply = !S.demo && w && S.present[w.key], where = w && !canApply && !S.demo ? formFor(w.key) : null;
   const text = esc(i.after).replace(/\[\[confirm:([^\]]*)\]\]/gi, '<mark class="confirm">confirm:$1</mark>');
   const words = (i.after.match(/\S+/g) || []).length;
-  const actions = st.status === 'applied' ? `<span class="state">In the EZ narrative box</span><button class="link sm" data-act="undo" data-id="${esc(i.id)}">Undo</button><span class="why">Save in EZ to keep it</span>`
+  const actions = st.status === 'applied' ? `<span class="state">In the EZ narrative box</span><button class="link sm" data-act="undo" data-id="${esc(i.id)}">Undo</button>`
     : st.status === 'dismissed' ? `<span class="why">Not used</span><button class="link sm" data-act="restore" data-id="${esc(i.id)}">Restore</button>`
     : [canApply ? `<button class="primary sm" data-act="apply" data-id="${esc(i.id)}">${i.before ? 'Replace narrative in EZ' : 'Put draft in EZ'}</button>`
         : S.demo ? '<span class="why">Open the order in EZ to use it</span>'
@@ -807,7 +807,7 @@ async function onPanelClick(e) {
       if (!ok.length) { b.textContent = r.results[0]?.reason || 'Not on this page'; return; }
       S.itemState[i.id] = { status: 'applied', at: Date.now(), keys: ok.map(x => x.resolved), prev: ok.map(x => ({ key: x.resolved, prev: x.prev, kind: x.kind })) };
       S.undoStack = S.undoStack.filter(x => x !== i.id).concat(i.id);
-      toast(`Applied in EZ: ${i.title.slice(0, 48)}`, { label: 'Undo', run: () => undoItem(i.id) });
+      // no toast: the card says "Applied in EZ · Undo" and the undo bar opens for a moment ("not saved yet")
       feedback(i, 'applied', { partial: ok.length < r.results.length });
       await saveState(); render();
     } catch (err) { b.textContent = err.message; }
@@ -821,8 +821,7 @@ async function onPanelClick(e) {
       feedback(it, 'applied', { bulk: true }); done.push(it.id);
     }
     await saveState(); render();
-    toast(done.length ? `Applied ${done.length} rec photo${done.length > 1 ? 's' : ''} in EZ` : 'No rec photos could be set on this page',
-      done.length ? { label: 'Undo', run: async () => { for (const id of done) await undoItem(id); } } : undefined);
+    if (!done.length) toast('No rec photos could be set on this page');   // when some were set, the cards and the undo bar say so
   } else if (act === 'undo' && i) {
     await undoItem(i.id);
   } else if (act === 'dismiss' && i) {
@@ -1007,9 +1006,12 @@ async function showPhoto(id, set = []) {
 function renderUndoBar() {
   // derived from the saved item state, so the bar survives closing and reopening the panel
   S.undoStack = Object.entries(S.itemState).filter(([, st]) => st.status === 'applied').sort((a, b) => a[1].at - b[1].at).map(([id]) => id);
-  const n = S.undoStack.length;
-  $('undoBar').hidden = n === 0;
+  const n = S.undoStack.length, bar = $('undoBar'), prev = renderUndoBar.n ?? 0;
+  bar.hidden = n === 0;
   $('undoCount').textContent = n; $('undoLabel').textContent = n === 1 ? 'change' : 'changes';
+  // full bar for 1 s after an Apply (or on reopening the panel), then a small corner pill; hover / keyboard focus opens it again
+  if (n > prev) { bar.classList.remove('is-mini'); clearTimeout(renderUndoBar.t); renderUndoBar.t = setTimeout(() => bar.classList.add('is-mini'), 1000); }
+  renderUndoBar.n = n;
 }
 async function revertItem(id) {
   const st = S.itemState[id]; if (!st || st.status !== 'applied') return null;
