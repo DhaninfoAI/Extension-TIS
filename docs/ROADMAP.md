@@ -3,6 +3,12 @@
 > Last updated 2026-11-05 (v0.4.0). The single list of open work: click-saving ideas + the improvement list (§ at the end). When something here is built, move it to "Built"
 > and note it in `FRONTEND_SPEC.md` §2.8 / `ARCHITECTURE.md` §2a.
 
+## Built (2026-12-01): version 1.0.6
+
+- `manifest.json` 1.0.5 → **1.0.6**, with the undo bar change below (full bar for 1 s after an Apply, then a small
+  "N unsaved · ↶ Undo" pill; one message per Apply instead of three). The harness stub reports 1.0.6 too.
+  Built with `tools/pack.ps1` → `Desktop/SmartFill-1.0.6.zip` for the Web Store upload.
+
 ## Built (2026-11-25, changed 2026-11-30): undo bar folds into a small pill after 1 s
 
 The "N changes applied in EZ, not saved yet" bar stayed full width over the list the whole time, which kept getting in the
