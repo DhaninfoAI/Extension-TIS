@@ -3,6 +3,17 @@
 > Last updated 2026-11-05 (v0.4.0). The single list of open work: click-saving ideas + the improvement list (§ at the end). When something here is built, move it to "Built"
 > and note it in `FRONTEND_SPEC.md` §2.8 / `ARCHITECTURE.md` §2a.
 
+## Built (2026-12-03): Dismiss is one click, no reason asked
+
+The user asked to remove the reason picker (Not a hazard / Client doesn't need it / Wrong suggestion / Already
+handled / Other). **Dismiss** now dismisses at once; the card reads "Dismissed · Restore". The narrative draft's
+"Don't use" goes through the same action. `sidepanel.js`: `REASONS`, the `.reasons` row and the `reason` action are
+gone; feedback and the QC outcome no longer send `reason`. **Extension only**: the backend already treats `reason`
+as optional (`/v1/feedback` stores the body as sent, `/qc-outcome` stores `null`, the dashboard shows the reason
+line only when there is one), and it is a key inside JSONB, so no database change. Dismissals saved before keep
+their reason on the dashboard (`dashboard.mjs` `REASON` map stays for them). `manifest.json` 1.0.6 → **1.0.7** with
+this change (the harness stub reports 1.0.7 too).
+
 ## Built (2026-12-01): version 1.0.6
 
 - `manifest.json` 1.0.5 → **1.0.6**, with the undo bar change below (full bar for 1 s after an Apply, then a small
@@ -666,7 +677,7 @@ Ranked by clicks saved per order. ★ = needs TIS sign-off first.
 | 7 | **"Done → next order"** in the Finish tab: when the final check is green, move the EZ tab to the next order of the queue ("Order 1 of 6") and start its review | back to order page, Scroll To Next, open form, Run | 1 click | ~3–4 clicks |
 | 8 | ✅ **Section jump bar** on the EZ form: a slim floating list of the 29 sections with issue counts; click to jump (display only, writes nothing) | scroll an 11,600 px page | 1 click | scrolling |
 | 9 | **"Go to Save" button** in the undo bar: scrolls EZ to its own Save Form button (never clicks it) | scroll to the bottom | 1 click | scrolling |
-| 10 | **Remember decisions across re-runs**: a dismissed finding (same field + same kind) stays dismissed after a new Run (every Run is a new review since 2026-11-09) | dismiss again with a reason | nothing | 1–2 clicks per repeat |
+| 10 | **Remember decisions across re-runs**: a dismissed finding (same field + same kind) stays dismissed after a new Run (every Run is a new review since 2026-11-09) | dismiss again | nothing | 1–2 clicks per repeat |
 | 11 | **Keyboard in the panel**: J / K next / previous finding, A apply, D dismiss, U undo, Enter go to it | mouse for each card | keys | speed |
 | 12 | ✅ **Order facts pinned on every tab**: coverage, request type, photos/diagram required, open U/W questions, as one compact strip | Overview tab or bottom of the order page | always visible | tab switches + scrolling |
 | 13 | ✅ **Fewer pointless renames**: rename only bad captions (IMG numbers, addresses, typos, wrong subject), never "Roof Closeup" → "Roof with Satellite Dish" | 6 rename cards on 1166305, most cosmetic | ~1–2 | ~4–5 clicks |

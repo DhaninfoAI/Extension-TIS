@@ -223,9 +223,6 @@ body.unsupported main > :not(#platformNote), body.unsupported #pageBar, body.uns
 .actions .primary.sm { border-radius: 9px; }
 .actions .state { font-size: 12px; font-weight: 500; color: var(--green); }
 .actions .why { font-size: 11px; color: var(--muted); }
-.reasons { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
-.reasons button { font-size: 11px; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); cursor: pointer; color: var(--ink-2); }
-.reasons button:hover { background: var(--chip); }
 
 /* overview */
 .facts { width: 100%; border-collapse: collapse; font-size: 12px; }

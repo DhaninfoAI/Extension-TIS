@@ -2,7 +2,7 @@
 import { renderBrand, platformProblem } from '../common/brand.js';
 // Flow: detect EZ page → Run AI review → live progress →
 // score + tabs (Overview · Checks · Photos · Recs · Questions · Narrative · Finish).
-// Every finding can be Applied into the open EZ form (never saved), Undone, or Dismissed with a reason;
+// Every finding can be Applied into the open EZ form (never saved), Undone, or Dismissed (one click, no reason asked);
 // each decision is sent to the backend as feedback.
 
 const $ = id => document.getElementById(id);
@@ -26,7 +26,6 @@ const MOD_LABEL = { orderBrief: 'Order brief', checks: 'Logic checks', photoRevi
   recPhotos: 'Rec photos', questions: 'Yes/No answers', captions: 'Photo names', narrative: 'Narrative', pricing: 'Pricing', priorReport: 'Prior report', qcChecklist: 'QC checklist' };
 const MOD_ORDER = Object.keys(MOD_LABEL);
 const STEPS = [['scrape', 'Read the order from EZ'], ['upload', 'Prepare the review'], ['photos', 'Gather the photos'], ['analyze', 'AI review']];
-const REASONS = [['not_a_hazard', 'Not a hazard'], ['client_does_not_care', "Client doesn't need it"], ['wrong_suggestion', 'Wrong suggestion'], ['already_handled', 'Already handled'], ['other', 'Other']];
 
 const S = { cfg: null, tab: null, det: { page: 'none' }, orderId: null, demo: false, analysis: null, current: 'overview', photoFilter: 'issues',
   itemState: {}, present: {}, index: null, steps: {}, mods: {}, es: null, hl: false, origin: null, snapshot: null, undoStack: [], pendingFocus: null, recToQ: {}, pageKey: null, prep: null, running: false };
@@ -536,7 +535,7 @@ function card(i, { compact = false } = {}) {
   const fields = (i.evidence?.fields || []).slice(0, 3).map(k => `<button data-act="focus" data-key="${esc(k)}" title="${esc(secFull(formFor(k)?.section))}">↗ ${esc(formFor(k)?.form ? secName(formFor(k).section).slice(0, 34) : 'Show')}</button>`).join('');
   let actions = '';
   if (st.status === 'applied') actions = `<span class="state">Applied in EZ</span><button class="link sm" data-act="undo" data-id="${esc(i.id)}">Undo</button>`;
-  else if (st.status === 'dismissed') actions = `<span class="why">Dismissed: ${esc(REASONS.find(r => r[0] === st.reason)?.[1] || st.reason)}</span><button class="link sm" data-act="restore" data-id="${esc(i.id)}">Restore</button>`;
+  else if (st.status === 'dismissed') actions = `<span class="why">Dismissed</span><button class="link sm" data-act="restore" data-id="${esc(i.id)}">Restore</button>`;
   else if (i.status === 'fail') actions = [
     writes.length ? (canApply ? `<button class="primary sm" data-act="apply" data-id="${esc(i.id)}">Apply</button>`
       : S.demo ? '<span class="why">Open the order in EZ to apply</span>'
@@ -553,7 +552,6 @@ function card(i, { compact = false } = {}) {
     ${thumbs(i.evidence?.photos || (i.photoId ? [i.photoId] : []))}
     ${fields ? `<div class="ev">${fields}</div>` : ''}
     <div class="actions">${actions}</div>
-    <div class="reasons" data-reasons="${esc(i.id)}" hidden>${REASONS.map(([k, l]) => `<button data-act="reason" data-id="${esc(i.id)}" data-reason="${k}">${l}</button>`).join('')}</div>
   </article>`;
 }
 function list(items, emptyText) {
@@ -745,7 +743,7 @@ function draftBlock(i) {
         : S.demo ? '<span class="why">Open the order in EZ to use it</span>'
         : where?.formId ? `<button class="ghost sm" data-act="openform" data-form="${esc(where.formId)}">Open ${esc(where.form)}</button>` : '',
        `<button class="ghost sm" data-act="copy" data-text="${esc(i.after)}">Copy</button>`,
-       `<button class="ghost sm" data-act="reason" data-id="${esc(i.id)}" data-reason="other">Don't use</button>`].join('');
+       `<button class="ghost sm" data-act="dismiss" data-id="${esc(i.id)}">Don't use</button>`].join('');
   return `<section class="draft ${st.status || ''}" aria-label="Draft narrative">
     <div class="dhd"><h3>Draft narrative</h3><span class="small muted">${words} words${client() ? ` · ${esc(client())} style` : ''}</span></div>
     ${i.confirm ? `<p class="small confirm-note">${esc(i.message)}</p>` : ''}
@@ -766,12 +764,12 @@ function viewFinish() {
     <h3>This review</h3>
     <p class="small">${c('applied')} applied · ${c('dismissed')} dismissed · ${c('undone')} undone · ${c('not acted')} not acted on</p>
     <div class="row"><button class="ghost sm" data-act="outcome">Save QC outcome</button><span class="small muted" id="outcomeMsg"></span></div>
-    <p class="small muted">Saves what you did with every finding of this review (applied, dismissed with the reason, undone or left as is), with the inspector feedback above.</p>`;
+    <p class="small muted">Saves what you did with every finding of this review (applied, dismissed, undone or left as is), with the inspector feedback above.</p>`;
 }
 
 // ---------------------------------------------------------------- actions
 const findItem = id => Object.values(S.analysis?.modules || {}).flatMap(m => m.items || []).find(i => i.id === id);
-/** Every finding of this review you could act on, and what you did with it: applied, dismissed (+ reason), undone, or
+/** Every finding of this review you could act on, and what you did with it: applied, dismissed, undone, or
  *  not acted on. Saved with the QC outcome. Info notes, passes and photo pointers to a rec are left out. */
 function outcomeItems() {
   if (!S.analysis) return [];
@@ -780,7 +778,7 @@ function outcomeItems() {
     .map(i => { const st = S.itemState[i.id] || {};
       const decision = st.status === 'applied' ? 'applied' : st.status === 'dismissed' ? 'dismissed' : S.undone?.[i.id] ? 'undone' : 'not acted';
       return { itemId: i.id, module: i.module, kind: i.kind || null, title: String(i.title || '').slice(0, 200), severity: i.status === 'fail' ? i.severity : 'info', decision,
-        reason: st.status === 'dismissed' ? st.reason || null : null, at: st.at || (S.undone?.[i.id] ?? null) }; });
+        at: st.at || (S.undone?.[i.id] ?? null) }; });
 }
 async function saveState() { await chrome.storage.session.set({ ['items_' + S.analysis.analysisId]: S.itemState, ['undone_' + S.analysis.analysisId]: S.undone || {} }).catch(() => {}); }
 function feedback(i, decision, extra = {}) {
@@ -792,7 +790,7 @@ async function onPanelClick(e) {
   const b = e.target.closest('[data-act]');
   if (!b) {   // a click anywhere else on a finding jumps to its question in EZ ("Show photo ›" opens the large viewer)
     const card = e.target.closest('.item.locatable');
-    if (card && !e.target.closest('.reasons, .diff, .quote, a, input, select, textarea')) locate(findItem(card.dataset.item), { view: !!e.target.closest('.goto') });
+    if (card && !e.target.closest('.diff, .quote, a, input, select, textarea')) locate(findItem(card.dataset.item), { view: !!e.target.closest('.goto') });
     return;
   }
   const act = b.dataset.act, i = b.dataset.id ? findItem(b.dataset.id) : null;
@@ -824,10 +822,8 @@ async function onPanelClick(e) {
     if (!done.length) toast('No rec photos could be set on this page');   // when some were set, the cards and the undo bar say so
   } else if (act === 'undo' && i) {
     await undoItem(i.id);
-  } else if (act === 'dismiss' && i) {
-    const r = $('panel').querySelector(`[data-reasons="${CSS.escape(i.id)}"]`); if (r) r.hidden = !r.hidden;
-  } else if (act === 'reason' && i) {
-    S.itemState[i.id] = { status: 'dismissed', reason: b.dataset.reason, at: Date.now() }; feedback(i, 'dismissed', { reason: b.dataset.reason }); await saveState(); render();
+  } else if (act === 'dismiss' && i) {   // one click, no reason asked (the reason picker was removed 2026-12-03)
+    S.itemState[i.id] = { status: 'dismissed', at: Date.now() }; feedback(i, 'dismissed'); await saveState(); render();
   } else if (act === 'restore' && i) {
     delete S.itemState[i.id]; await saveState(); render();
   } else if (act === 'focus') {

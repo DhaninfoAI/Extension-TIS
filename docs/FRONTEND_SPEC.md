@@ -53,7 +53,7 @@ Plus a separate **web admin** for TIS managers (rules, hazard library, analytics
 - Grouped exactly like the checklist: **Square footage · ISO class · Access & systems ·
   Photos · Recs & narrative**.
 - Each card: status icon, one-line message, evidence chips, **Fix** (applies the
-  `proposedWrites`) / **Dismiss (reason)**.
+  `proposedWrites`) / **Dismiss** (one click; the reason picker was removed 2026-12-03).
 - **SF widget**: narrative / form / diagram / order / prior numbers side by side, the
   SF-per-unit calculation shown (`(6,915 − 500) × 0.9 ÷ 4 = 1,443 sf/unit` → amber),
   link to Google Maps satellite + Earth for the footprint check.

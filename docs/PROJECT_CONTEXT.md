@@ -79,6 +79,8 @@ Implied by the client docs (the KB is literally a *QC* knowledge base):
 
 ## Decisions so far
 
+- 2026-12-03: Dismiss asks no reason any more (one click). Extension-only change: the server and database already
+  treat the reason as optional; older dismissals keep their reason on the dashboard.
 - 2026-11-13: a Yes/No change based on a photo needs the photo review's own result to show that problem; the
   answers step may not read more into a photo than the photo review saw.
 - 2026-11-13: no duplicate-recommendation cards. SmartFill never merges or flags two existing recommendations as
