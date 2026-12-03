@@ -3,6 +3,15 @@
 > Last updated 2026-11-05 (v0.4.0). The single list of open work: click-saving ideas + the improvement list (§ at the end). When something here is built, move it to "Built"
 > and note it in `FRONTEND_SPEC.md` §2.8 / `ARCHITECTURE.md` §2a.
 
+## Built (2026-12-03): narrative titled "Overview Narrative/Remarks" is found
+
+On order 1168965 (form 2127) the narrative box has no label, so the scraper gives it its section title, "Overview
+Narrative/Remarks (supporting the reported Opinion of Risk)". The narrative rule only accepted labels starting with
+"Narrative", so the review treated the order as having no narrative (empty, new draft). The scraper was fine; the
+rule now also accepts `^overview narrative`: `backend/rules/form-registry.json` (restart / deploy), and the same
+rule in the panel (`sidepanel.js` `narrativeSqft`) and viewer (`viewer.js` `narrativeField`). Test in
+`backend/test/qc-fixes.mjs` (38). Opinion of Risk and the U/W response box are still not taken for the narrative.
+
 ## Built (2026-12-03): Dismiss is one click, no reason asked
 
 The user asked to remove the reason picker (Not a hazard / Client doesn't need it / Wrong suggestion / Already

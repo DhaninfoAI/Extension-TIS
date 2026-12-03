@@ -177,7 +177,7 @@ const fieldsOf = s => (s?.forms || []).flatMap(f => (f.sections || []).flatMap(s
  *  the viewer said "The narrative is empty" from the first one (it looked for a rewrite card, gone since 2026-11-05). */
 function narrativeField() {
   const it = itemsOf(['narrative']).find(i => ['draft', 'rewrite'].includes(i.kind) && i.proposedWrites?.length), key = it?.proposedWrites?.[0]?.key;
-  const fs = fieldsOf(V.snapshot), all = fs.filter(f => f.type === 'longtext' && /^narrative($| \()/i.test((f.label || '').trim()));
+  const fs = fieldsOf(V.snapshot), all = fs.filter(f => f.type === 'longtext' && /^(narrative($| \()|overview narrative)/i.test((f.label || '').trim()));
   return (key && fs.find(f => f.key === key)) || all.find(f => String(f.value || '').trim()) || all[0];
 }
 const narrativeIssues = () => itemsOf(['narrative']).filter(i => i.kind !== 'rewrite' && i.kind !== 'draft');   // old reviews may still carry a rewrite
