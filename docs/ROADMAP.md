@@ -3,6 +3,18 @@
 > Last updated 2026-11-05 (v0.4.0). The single list of open work: click-saving ideas + the improvement list (§ at the end). When something here is built, move it to "Built"
 > and note it in `FRONTEND_SPEC.md` §2.8 / `ARCHITECTURE.md` §2a.
 
+## Built (2026-12-11): aluminum wiring question 26 is checked
+
+EZ's General Form Q26 reads "…is risk free of any observed or reported branch aluminum ("AL") wiring…". The
+`aluminum_wiring` key question only matched "aluminum wiring", so the 1965–1975 check (checklist 3.4,
+`general.aluminum_wiring_1965_1975`) only ever saw Q27, the follow-up, which it skips on purpose: a 1965–1975
+apartment building with Q26 left N/A or blank got no card. The pattern is now `aluminum\b.{0,10}wiring`
+(`backend/rules/form-registry.json`), and the photo check (`SUBJECTS` in `ai-modules.mjs`) uses the same, so a
+Q26 change from photos needs a photo that shows aluminum wiring, not just any electrical problem. **Backend only**
+(restart / deploy); no extension change. None of the six sandbox orders gets a new card (1166312 has Q26
+answered). Tests in `backend/test/qc-fixes.mjs` (43). Not done: Q26/Q27 answered (not N/A) on a building outside
+1965–1975 or not residential is still not flagged.
+
 ## Built (2026-12-03): narrative titled "Overview Narrative/Remarks" is found
 
 On order 1168965 (form 2127) the narrative box has no label, so the scraper gives it its section title, "Overview
