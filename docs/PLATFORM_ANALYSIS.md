@@ -326,7 +326,8 @@ reviewer clicks **Process Changes**. Same rule as forms: never submit, never tou
   ("AL") wiring…" (options Yes- no observed / Yes- no verbally reported / No, risk does have / U/D / N/A) and
   Q27 "If "No" to the above… has the branch aluminum wiring been upgraded…". The `("AL")` sits between
   "aluminum" and "wiring", so a plain "aluminum wiring" pattern misses Q26 (fixed 2026-12-11). The QC checklist's
-  "Aluminum Wiring question correct:" box is internal and never checked as a question.
+  "Aluminum Wiring question correct:" box is internal and never checked as a question. The MSI Commercial
+  Habitational form asks the same two questions as Q21/Q22 (seen on 1168094).
 - **Order form layout** is `<tr><td><b>Label:</b></td><td>controls</td></tr>` (no `fixedcol`).
   Additional Instructions live in their own section ("Additional Instructions/Special Coverages").
 - Order-page field `Inspector:` is followed by `Pre-Insp. Fee`.

@@ -15,6 +15,11 @@ Q26 change from photos needs a photo that shows aluminum wiring, not just any el
 answered). Tests in `backend/test/qc-fixes.mjs` (43). Not done: Q26/Q27 answered (not N/A) on a building outside
 1965–1975 or not residential is still not flagged.
 
+Checked on EZ the same day (read only, 23 orders in the list): the MSI Commercial Habitational form asks the same
+question as Q21/Q22. Live order **1168094** (MSI, built 1974, 92 units) has Q21 and Q22 on N/A: no card before,
+one blocker on Q21 now. 1168092 (1968, 54 condos) and 1166312 have the question answered, so no card; the other 20
+are outside 1965–1975 or not residential, so no card before or after.
+
 ## Built (2026-12-03): narrative titled "Overview Narrative/Remarks" is found
 
 On order 1168965 (form 2127) the narrative box has no label, so the scraper gives it its section title, "Overview
