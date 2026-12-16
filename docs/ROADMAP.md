@@ -3,6 +3,22 @@
 > Last updated 2026-11-05 (v0.4.0). The single list of open work: click-saving ideas + the improvement list (§ at the end). When something here is built, move it to "Built"
 > and note it in `FRONTEND_SPEC.md` §2.8 / `ARCHITECTURE.md` §2a.
 
+## Built (2026-12-16): "running low on photos" email
+
+When an organisation has **fewer than 500 photos left** of its monthly allowance, after the review that crossed the
+line: its active customer users get an email ("You have 380 SmartFill photos left in your plan": big number, used bar,
+plan, "Photos used in current plan", **View your usage** button, "contact your administrator or write to Paul";
+no reset date, since plans get custom end dates and top-ups next), and the Boost team (`ALERT_EMAILS`, default
+paul@boost-usa.com and Joe.Drozda@boost-usa.com) gets a separate internal one (organisation, plan, who was emailed, **Open the admin dashboard**).
+Once per organisation per month; a photo-count reset or a new allowance arms it again; if Resend refuses, the next
+review tries again. Sent from smartfill-support@boost-usa.com through Resend (`RESEND_API_KEY`). Admin preview:
+`GET /v1/admin/orgs/:id/low-photo-email[?audience=internal][&format=json]`. `lib/mailer.mjs`, `lib/photo-alerts.mjs`,
+`test/photo-alerts.mjs` (13). Samples of both sent to the developer on 2026-12-16 (key and domain work).
+Logo: a PNG copy of the Boost USA logo (480×110, 12 KB, converted from the WebP on boost-usa.com) at
+`public/brand/boost-usa-logo.png`, linked as `https://dashboard.boost-usa.com/tis/brand/boost-usa-logo.png` so classic
+Outlook shows it too. Open: the hosted server's `.env` needs `RESEND_API_KEY`.
+A trial plan (500 photos) gets the email after its first photo.
+
 ## Built (2026-12-11): aluminum wiring question 26 is checked
 
 EZ's General Form Q26 reads "…is risk free of any observed or reported branch aluminum ("AL") wiring…". The

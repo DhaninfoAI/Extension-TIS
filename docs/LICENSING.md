@@ -93,6 +93,13 @@ Admin: the user's own email. Demo customer: `reviewer@tis.demo` (TIS organisatio
 organisation on the Trial plan (500 photos/month, 2 seats, valid until 2026-12-04). The starting plans
 (Trial 500 · Starter 5,000 · Professional 15,000 · Enterprise 50,000 photos) are placeholders.
 
+### Running low on photos (2026-12-16)
+
+Fewer than 500 photos left (`LOW_PHOTO_ALERT`) → the organisation's active customer users get one email
+and the Boost team (`ALERT_EMAILS`) a separate internal one, once a month (see `backend/lib/photo-alerts.mjs`). The
+customer email shows photos left / used in current plan / plan only, nothing internal. Neither email shows a reset date
+(next phase: custom end dates, photos added instead of a monthly reset).
+
 ## 2. Accounts and roles
 
 | Role | Who | Can |

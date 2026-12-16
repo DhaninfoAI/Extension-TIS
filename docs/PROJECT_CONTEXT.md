@@ -79,6 +79,8 @@ Implied by the client docs (the KB is literally a *QC* knowledge base):
 
 ## Decisions so far
 
+- 2026-12-16: Under 500 photos left in the month → one email to the organisation's customer users and one internal
+  email to the Boost team (paul@boost-usa.com and Joe.Drozda@boost-usa.com), from smartfill-support@boost-usa.com via Resend. Backend only.
 - 2026-12-11: The aluminum wiring check (1965–1975 apartments) now finds question 26, whose wording has ("AL")
   between "aluminum" and "wiring"; before, it was never checked. Backend only.
 - 2026-12-03: Dismiss asks no reason any more (one click). Extension-only change: the server and database already
