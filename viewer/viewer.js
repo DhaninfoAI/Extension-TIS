@@ -4,6 +4,7 @@
 // Narrative: the whole text with the issue sentences highlighted (no rewrite: the reviewer edits the text in EZ).
 // Read-only: nothing here writes into EZ or moves the EZ tab.
 import { renderBrand } from '../common/brand.js';
+import { createRecSearch, highlight } from '../common/rec-search.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -53,6 +54,7 @@ async function load() {
     send({ type: 'LATEST', orderId: V.orderId }).catch(() => null),
     send({ type: 'API', method: 'GET', path: `/v1/orders/${V.orderId}/snapshot` }).catch(() => null)]);
   V.analysis = analysis; V.snapshot = snap?.snapshot || null; V.insights = {}; V.checked = checkedSet();
+  loadLibrary();   // suggestions for the "Add a recommendation" box (no need to wait)
   V.itemState = analysis ? ((await chrome.storage.session.get('items_' + analysis.analysisId).catch(() => ({})))['items_' + analysis.analysisId] || {}) : {};
   const o = V.snapshot?.order || {};
   $('vOrder').textContent = `Order ${V.orderId}`;
@@ -89,7 +91,8 @@ function photoFacts(id) {
   const ren = itemsOf(['captions']).find(i => i.evidence?.photos?.includes(id) && isOpen(i));
   const p = photos().find(x => x.imageId === id) || {};
   const recs = (V.snapshot?.recommendations || []).filter(r => String(r.imageOptionValue || '').startsWith(id + 't') || String(r.imageOptionValue || '').startsWith(id + '.'));
-  return { p, hz, ren, recs, hazard: hz.some(i => i.severity === 'blocker'), check: hz.length > 0, rec: !!p.usedAsRecImage || recs.length > 0, marked: !!p.markedHazard,
+  const added = userRecs().filter(i => i.photoId === id);   // recommendations the reviewer added for this photo
+  return { p, hz, ren, recs, added, hazard: hz.some(i => i.severity === 'blocker'), check: hz.length > 0, rec: !!p.usedAsRecImage || recs.length > 0 || added.length > 0, marked: !!p.markedHazard,
     unchecked: !!V.checked && !V.checked.has(String(id)) };
 }
 const tags = f => `${f.hazard ? '<span>Hazard</span>' : f.check ? '<span class="adv">Check</span>' : ''}${f.ren ? '<span class="ren">Rename</span>' : ''}${f.rec ? '<span class="rec">Rec</span>' : ''}${f.marked ? '<span class="mk">Marked</span>' : ''}`;
@@ -167,7 +170,116 @@ function renderInfo(p, f, ins, failed = false) {
     ${f.hz.length ? `<h3>Hazards</h3>${f.hz.map(i => `<div class="hz ${i.severity}"><b>${esc(i.title)}</b>${esc(i.message || '')}${i.recDrafted ? '<div class="small muted" style="margin-top:4px">A recommendation has been drafted: see the Recs tab in the panel.</div>' : i.suggestedRec ? `<div class="small muted" style="margin-top:4px">Suggested rec: ${esc(i.suggestedRec)}</div>` : ''}</div>`).join('')}` : ''}
     ${f.ren ? `<h3>Suggested name</h3><div class="rn"><s>${esc(f.ren.current)}</s> → <ins>${esc(f.ren.suggested)}</ins></div>` : ''}
     ${f.recs.length ? `<h3>Used for recommendation</h3>${f.recs.map(r => `<p class="small">${esc(r.text)}</p>`).join('')}` : ''}
-    ${f.marked ? '<h3>Inspector</h3><p class="small">Marked as a hazard by the inspector.</p>' : ''}`;
+    ${f.marked ? '<h3>Inspector</h3><p class="small">Marked as a hazard by the inspector.</p>' : ''}
+    ${addedBlock(f)}${addForm(p, f)}`;
+}
+
+// ---------------------------------------------------------------- add a recommendation from a photo
+// The reviewer writes a recommendation for the open photo. It is kept on the server (POST …/user-recs) and appears
+// at once as a card on the panel's Recs tab (USER_REC_ADDED); the panel writes it into EZ. This window never does.
+const userRecs = () => itemsOf(['recommendations']).filter(i => i.userAdded);
+const REC_STATE = { applied: 'Applied in EZ', dismissed: 'Dismissed' };
+function addedBlock(f) {
+  if (!f.added.length) return '';
+  return `<h3>Recommendations you added</h3>${f.added.map(i => `<div class="hz ${i.inReport ? '' : i.severity} added"><b>${esc(i.after)}</b>
+    <span class="small muted">${i.inReport ? 'In the report' : REC_STATE[V.itemState[i.id]?.status] || 'On the Recs tab in the panel'} · ${i.requirement === 'required' ? 'Required' : 'Advisory'}</span></div>`).join('')}`;
+}
+/** Action-verb tip, TIS style: "Repair …", not "Recommend …" or a bare hazard. Only a hint, never blocks Add. */
+function recHint(t) {
+  const s = String(t || '').trim();
+  if (!s) return '';
+  if (/^(it is |we )?(recommend|suggest)/i.test(s)) return 'TIS style: start with what to do, e.g. "Repair…", not "Recommend…".';
+  if (/^(the |a |an |there (is|are) )/i.test(s)) return 'TIS style: start with an action, e.g. "Replace the…", "Install…", "Remove…".';
+  return '';
+}
+function addForm(p, f) {
+  if (!V.analysis) return '<h3>Add a recommendation</h3><p class="small muted">Run the AI review from the panel first, then you can add recommendations from photos here.</p>';
+  const d = V.draft?.photoId === p.imageId ? V.draft : null;
+  if (!d) return `<div class="actions"><button class="ghost sm" data-pv="addrec">Add a recommendation for this photo</button></div>`;
+  const used = f.recs.length || f.added.length;
+  return `<h3>Add a recommendation</h3>
+    <div class="addrec">
+      <label class="small muted" for="arText">Recommendation text${V.lib?.size ? ' <span class="ac-tip">· type to search past recommendations</span>' : ''}</label>
+      <div class="ac-wrap">
+        <textarea id="arText" rows="4" maxlength="2000" placeholder="e.g. Repair the damaged handrail on the rear stairs." role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="arList">${esc(d.text)}</textarea>
+        <div id="arList" class="ac" role="listbox" aria-label="Past recommendations" hidden></div>
+      </div>
+      ${!d.text.trim() ? photoSuggestions(p) : ''}
+      <div class="small hint" id="arHint" aria-live="polite">${esc(recHint(d.text))}</div>
+      <div class="seg" role="radiogroup" aria-label="How important">
+        <button type="button" role="radio" aria-checked="${d.requirement === 'required'}" data-pv="arreq" data-req="required">Required</button>
+        <button type="button" role="radio" aria-checked="${d.requirement !== 'required'}" data-pv="arreq" data-req="advisory">Advisory</button>
+      </div>
+      ${used ? '<p class="small muted">This photo is already used for a recommendation.</p>' : ''}
+      ${d.error ? `<p class="small err">${esc(d.error)}</p>` : ''}
+      <div class="row"><button class="primary sm" data-pv="arsave" ${d.busy ? 'disabled' : ''}>${d.busy ? 'Adding…' : 'Add'}</button>
+        <button class="link sm" data-pv="arcancel">Cancel</button></div>
+      <p class="small muted">It appears on the Recs tab in the panel. With the Recommendations form open in EZ, it is filled in there right away; you still click Save in EZ.</p>
+    </div>`;
+}
+// ---- suggestions from the recommendation library (common/rec-search.js)
+async function loadLibrary() {
+  V.lib = null;
+  const r = await send({ type: 'API', method: 'GET', path: '/v1/rec-library' }).catch(() => null);
+  if (r?.entries?.length) V.lib = createRecSearch(r.entries, { client: V.snapshot?.order?.client || '' });
+}
+const AC = { items: [], active: -1, timer: null };
+const usedOn = e => [e.standard ? 'Standard' : '', e.uses ? `Used on ${e.uses} order${e.uses === 1 ? '' : 's'}` : '', e.clients?.[0] || ''].filter(Boolean).join(' · ');
+/** While the box is empty: past recommendations close to what the AI saw in this photo. */
+function photoSuggestions(p) {
+  if (!V.lib) return '';
+  const ins = V.insights[p.imageId], f = photoFacts(p.imageId);
+  const about = [ins?.description, ...(ins?.hazards || []).map(h => `${h.evidence || ''} ${h.recommendation || ''}`), ...f.hz.map(i => i.title), p.caption].filter(Boolean).join(' ');
+  const list = V.lib.similar(about, 3); if (!list.length) return '';
+  AC.photo = list;
+  return `<div class="ac-photo"><div class="small muted">Suggested for this photo</div>${list.map((e, n) => `<button type="button" class="ac-opt" data-pv="acphoto" data-n="${n}">
+    <span class="t">${esc(e.text)}</span><span class="m">${esc(usedOn(e))}</span></button>`).join('')}</div>`;
+}
+function acRender() {
+  const box = $('arList'), ta = $('arText'); if (!box || !ta) return;
+  const open = AC.items.length > 0;
+  box.hidden = !open; ta.setAttribute('aria-expanded', String(open));
+  if (!open) { ta.removeAttribute('aria-activedescendant'); return; }
+  box.innerHTML = AC.items.map((e, n) => `<div class="ac-opt${n === AC.active ? ' on' : ''}" role="option" id="arOpt${n}" aria-selected="${n === AC.active}" data-n="${n}">
+    <span class="t">${highlight(e.text, e.terms)}</span><span class="m">${esc(usedOn(e))}</span></div>`).join('');
+  if (AC.active >= 0) { ta.setAttribute('aria-activedescendant', 'arOpt' + AC.active); $('arOpt' + AC.active)?.scrollIntoView({ block: 'nearest' }); }
+  else ta.removeAttribute('aria-activedescendant');
+}
+function acRun() { AC.timer = null; const text = V.draft?.text || ''; AC.items = V.lib && text.trim().length >= 2 && !AC.picked ? V.lib.search(text, 8) : []; AC.active = -1; acRender(); }
+function acSearch() { clearTimeout(AC.timer); AC.timer = setTimeout(acRun, 80); }   // waits for a pause in typing
+function acClose() { clearTimeout(AC.timer); AC.timer = null; AC.items = []; AC.active = -1; acRender(); }
+/** Put a library text in the box; it stays editable. */
+function acPick(e) {
+  if (!e || !V.draft) return;
+  V.draft.text = e.text; AC.picked = true; acClose();
+  const p = V.list[V.idx]; if (p) renderInfo(p, photoFacts(p.imageId), V.insights[p.imageId]);
+  const ta = $('arText'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+}
+function startAdd() {
+  const p = V.list[V.idx]; if (!p) return;
+  const f = photoFacts(p.imageId), h = f.hz.find(i => i.suggestedRec && !i.recDrafted);
+  V.draft = { photoId: p.imageId, text: h?.suggestedRec || '', requirement: h?.severity === 'blocker' ? 'required' : 'advisory' };
+  renderInfo(p, f, V.insights[p.imageId]);
+  const ta = $('arText'); ta?.focus(); ta?.setSelectionRange(ta.value.length, ta.value.length);
+}
+async function saveAdd() {
+  const d = V.draft, p = V.list[V.idx]; if (!d || !p || d.busy) return;
+  if (d.text.trim().length < 3) { d.error = 'Write the recommendation first.'; return renderInfo(p, photoFacts(p.imageId), V.insights[p.imageId]); }
+  // open the panel now, while this click still counts as the user's (Chrome allows it only then); it shows the card
+  if (V.tab) chrome.sidePanel?.open?.({ tabId: V.tab })?.catch?.(() => {});
+  d.busy = true; d.error = ''; renderInfo(p, photoFacts(p.imageId), V.insights[p.imageId]);
+  try {
+    const { item } = await send({ type: 'API', method: 'POST', path: `/v1/orders/${V.orderId}/user-recs`, body: { photoId: d.photoId, text: d.text, requirement: d.requirement } });
+    const rm = (V.analysis.modules.recommendations ||= { status: 'done', items: [] }); (rm.items ||= []).push(item);
+    // the panel shows it at once; if the panel was closed, it finds this when it opens
+    await chrome.storage.session.set({ pendingRec: { orderId: V.orderId, id: item.id, at: Date.now() } }).catch(() => {});
+    chrome.runtime.sendMessage({ type: 'USER_REC_ADDED', orderId: V.orderId, item })?.catch?.(() => {});
+    V.draft = null; toast('Added. See the Recs tab in the panel.');
+    render(); if (V.list[V.idx] === p) renderInfo(p, photoFacts(p.imageId), V.insights[p.imageId]);
+  } catch (e) {
+    d.busy = false; d.error = /failed to fetch|offline/i.test(e.message) ? 'SmartFill is offline. Try again in a moment.' : e.message;
+    if (V.draft === d && V.list[V.idx] === p) renderInfo(p, photoFacts(p.imageId), V.insights[p.imageId]);
+  }
 }
 
 // ---------------------------------------------------------------- narrative
@@ -267,16 +379,38 @@ function initEvents() {
   const stage = $('pvStage');
   $('pv').onclick = e => {
     const a = e.target.closest('[data-pv]')?.dataset.pv, i = e.target.closest('#pvStrip img')?.dataset.i;
-    if (a) ({ prev: () => showAt(V.idx - 1), next: () => showAt(V.idx + 1), in: () => pvZoom(0.25), out: () => pvZoom(-0.25), fit: pvFit, info: () => $('pv').classList.toggle('no-info'), close: () => ($('pv').hidden = true), retry: () => V.list[V.idx] && loadInfo(V.list[V.idx]) })[a]();
+    if (a) ({ prev: () => showAt(V.idx - 1), next: () => showAt(V.idx + 1), in: () => pvZoom(0.25), out: () => pvZoom(-0.25), fit: pvFit, info: () => $('pv').classList.toggle('no-info'), close: () => ($('pv').hidden = true), retry: () => V.list[V.idx] && loadInfo(V.list[V.idx]),
+      addrec: startAdd, arsave: saveAdd, acphoto: () => acPick(AC.photo?.[Number(e.target.closest('[data-n]').dataset.n)]), arcancel: () => { V.draft = null; const p = V.list[V.idx]; if (p) renderInfo(p, photoFacts(p.imageId), V.insights[p.imageId]); },
+      arreq: () => { if (!V.draft) return; V.draft.requirement = e.target.closest('[data-req]').dataset.req;
+        document.querySelectorAll('[data-pv=arreq]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.req === V.draft.requirement))); } })[a]?.();
     else if (i != null) showAt(Number(i));
   };
+  $('pvInfo').addEventListener('input', e => {
+    if (e.target.id !== 'arText' || !V.draft) return;
+    V.draft.text = e.target.value; $('arHint').textContent = recHint(V.draft.text);
+    AC.picked = false; acSearch();
+    const ps = document.querySelector('.ac-photo'); if (ps && V.draft.text.trim()) ps.remove();   // photo suggestions only while empty
+  });
+  // ↑ ↓ move through the suggestions, Enter picks, Esc closes (the box keeps the text)
+  $('pvInfo').addEventListener('keydown', e => {
+    if (e.target.id !== 'arText') return;
+    if (AC.timer && ['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) { clearTimeout(AC.timer); acRun(); }   // typed fast: search now, then act
+    if (!AC.items.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = AC.items.length; AC.active = e.key === 'ArrowDown' ? (AC.active + 1) % n : AC.active <= 0 ? n - 1 : AC.active - 1; acRender(); }
+    else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && AC.active >= 0) { e.preventDefault(); e.stopPropagation(); acPick(AC.items[AC.active]); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); acClose(); }
+  });
+  // mousedown, not click: the box must not lose focus (and close the list) before the pick
+  $('pvInfo').addEventListener('mousedown', e => { const o = e.target.closest('#arList .ac-opt'); if (o) { e.preventDefault(); acPick(AC.items[Number(o.dataset.n)]); } });
+  $('pvInfo').addEventListener('focusout', e => { if (e.target.id === 'arText') setTimeout(() => { if (document.activeElement?.id !== 'arText') acClose(); }, 120); });
   stage.addEventListener('wheel', e => { e.preventDefault(); pvZoom(-e.deltaY * 0.0015 * Math.max(1, PV.scale), e.clientX, e.clientY); }, { passive: false });
   stage.addEventListener('dblclick', e => (PV.scale > 1 ? pvFit() : pvZoom(1.5, e.clientX, e.clientY)));
   stage.addEventListener('pointerdown', e => { if (PV.scale <= 1 || e.button !== 0) return; PV.drag = { x: e.clientX - PV.tx, y: e.clientY - PV.ty }; stage.classList.add('is-dragging'); stage.setPointerCapture(e.pointerId); });
   stage.addEventListener('pointermove', e => { if (!PV.drag) return; PV.tx = e.clientX - PV.drag.x; PV.ty = e.clientY - PV.drag.y; pvApply(); });
   stage.addEventListener('pointerup', () => { PV.drag = null; stage.classList.remove('is-dragging'); });
   addEventListener('keydown', e => {
-    if ($('pv').hidden || e.target.closest?.('input')) return;
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'arText') { e.preventDefault(); return saveAdd(); }   // Ctrl+Enter = Add
+    if ($('pv').hidden || e.target.closest?.('input, textarea')) return;
     const k = { Escape: () => ($('pv').hidden = true), ArrowLeft: () => showAt(V.idx - 1), ArrowRight: () => showAt(V.idx + 1), '+': () => pvZoom(0.25), '=': () => pvZoom(0.25), '-': () => pvZoom(-0.25), 0: pvFit, i: () => $('pv').classList.toggle('no-info') }[e.key];
     if (k) { e.preventDefault(); k(); }
   });

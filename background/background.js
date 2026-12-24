@@ -201,7 +201,7 @@ async function analyzeOrder({ tabId, orderId, force }) {
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   // content-script broadcasts (PROGRESS, PAGE_DETECTED) are for the panel; the viewer window is our own page and is served
   if (sender.tab && !sender.url?.startsWith(chrome.runtime.getURL(''))) return false;
-  if (msg.type === 'VIEWER_SHOW') return false;   // panel → viewer window, not for the worker
+  if (msg.type === 'VIEWER_SHOW' || msg.type === 'USER_REC_ADDED') return false;   // panel ↔ viewer window, not for the worker
   (async () => {
     switch (msg.type) {
       case 'GET_CONFIG': return { ...(await getConfig()), bearer: await bearer().catch(() => '') };   // bearer: for <img>/EventSource URLs (?token=)

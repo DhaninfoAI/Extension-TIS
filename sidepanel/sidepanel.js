@@ -316,6 +316,7 @@ function onMessage(msg) {
   if (msg.type === 'AUTH_CHANGED') return msg.signedIn ? location.reload() : showSignIn(msg.message);
   if (document.body.classList.contains('signed-out')) return;
   if (msg.type === 'PAGE_DETECTED') return refreshTab();
+  if (msg.type === 'USER_REC_ADDED') return onUserRec(msg);
   if (msg.type !== 'PROGRESS' || msg.orderId !== S.orderId) return;
   if (!S.running) { if (S.prep?.orderId === msg.orderId && S.prep.state === 'running') { S.prep.msg = msg.message; showOrderHint(); } return; }
   if (!S.steps.scrape) return;
@@ -355,6 +356,29 @@ async function showAnalysis(a) {
   if (!S.index) await loadIndex();
   renderHero(); renderScore(); renderAiNote(); render();
   await checkPresence();
+  const { pendingRec } = await chrome.storage.session.get('pendingRec').catch(() => ({}));   // added in the viewer while the panel was closed
+  if (pendingRec?.orderId === S.orderId && Date.now() - pendingRec.at < 15 * 60e3) await showUserRec(pendingRec.id);
+}
+
+// ---------------------------------------------------------------- recommendations added from a photo (viewer)
+/** The viewer's Add: the card goes onto the Recs tab at once (no reload), and into EZ if the Recommendations form is open. */
+async function onUserRec(msg) {
+  if (!S.analysis || msg.orderId !== S.orderId || !msg.item) return;   // another order: it shows when that order is opened
+  const rm = (S.analysis.modules.recommendations ||= { status: 'done', items: [] });
+  if (!(rm.items ||= []).some(i => i.id === msg.item.id)) rm.items.push(msg.item);
+  await showUserRec(msg.item.id);
+}
+async function showUserRec(id) {
+  await chrome.storage.session.remove?.('pendingRec')?.catch?.(() => {});
+  const i = findItem(id); if (!i) return;
+  S.current = 'recs'; render(); flashCard(id);
+  if (S.itemState[id] || S.demo) return;
+  await checkPresence();   // is the Recommendations form (a free "Add another recommendation" slot) open in the EZ tab?
+  if (i.proposedWrites.every(w => S.present[w.key])) { await applyItem(i); flashCard(id); }
+}
+function flashCard(id) {
+  const el = document.querySelector(`[data-item="${CSS.escape(id)}"]`); if (!el) return;
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600);
 }
 
 /** When the AI part of a review didn't run, say so plainly: what happened, which steps, what to do.
@@ -536,6 +560,12 @@ function card(i, { compact = false } = {}) {
   let actions = '';
   if (st.status === 'applied') actions = `<span class="state">Applied in EZ</span><button class="link sm" data-act="undo" data-id="${esc(i.id)}">Undo</button>`;
   else if (st.status === 'dismissed') actions = `<span class="why">Dismissed</span><button class="link sm" data-act="restore" data-id="${esc(i.id)}">Restore</button>`;
+  else if (i.status === 'fail' && i.userAdded) actions = [
+    canApply ? `<button class="primary sm" data-act="apply" data-id="${esc(i.id)}">Apply</button>`
+      : S.demo ? '<span class="why">Open the order in EZ to apply</span>'
+      : S.recForm ? `<button class="ghost sm" data-act="openform" data-form="${esc(S.recForm.formId)}">Open ${esc(S.recForm.name)}</button>` : '',
+    `<button class="ghost sm" data-act="removerec" data-id="${esc(i.id)}">Remove</button>`,
+  ].join('');
   else if (i.status === 'fail') actions = [
     writes.length ? (canApply ? `<button class="primary sm" data-act="apply" data-id="${esc(i.id)}">Apply</button>`
       : S.demo ? '<span class="why">Open the order in EZ to apply</span>'
@@ -545,7 +575,7 @@ function card(i, { compact = false } = {}) {
   ].join('');
   const loc = locateLabel(i);
   return `<article class="item ${sev} ${st.status || ''} ${loc ? 'locatable' : ''}" data-item="${esc(i.id)}" ${loc ? `tabindex="0" title="Click to ${esc(loc.toLowerCase())}"` : ''}>
-    <div class="hd"><span class="sev">${sev === 'pass' ? 'OK' : esc(sev)}</span><span>· ${esc(MOD_LABEL[i.module] || i.module)}</span>${i.confidence != null && i.status === 'fail' ? `<span class="conf">${Math.round(i.confidence * 100)}% sure</span>` : ''}${loc ? `<span class="goto${loc === 'Show photo' ? ' photo' : ''}">${esc(loc)} ›</span>` : ''}</div>
+    <div class="hd"><span class="sev">${sev === 'pass' ? 'OK' : esc(sev)}</span><span>· ${i.userAdded ? 'Added by you' : esc(MOD_LABEL[i.module] || i.module)}</span>${i.confidence != null && i.status === 'fail' ? `<span class="conf">${Math.round(i.confidence * 100)}% sure</span>` : ''}${loc ? `<span class="goto${loc === 'Show photo' ? ' photo' : ''}">${esc(loc)} ›</span>` : ''}</div>
     <h4>${esc(i.title)}</h4>
     ${i.message && i.message !== i.title && !compact && !(i.module === 'captions' && i.suggested != null) ? `<p>${esc(i.message)}</p>` : ''}
     ${diff}${comment ? `<p class="small">Comment: “${esc(comment.value)}”</p>` : ''}
@@ -774,11 +804,28 @@ const findItem = id => Object.values(S.analysis?.modules || {}).flatMap(m => m.i
 function outcomeItems() {
   if (!S.analysis) return [];
   return Object.entries(S.analysis.modules).filter(([k]) => !['qcChecklist', 'orderBrief'].includes(k)).flatMap(([k, m]) => (m.items || []).map(i => ({ ...i, module: i.module || k })))
-    .filter(i => !i.recDrafted && (isOpen(i) || S.itemState[i.id] || S.undone?.[i.id] || (i.proposedWrites?.length && i.status !== 'pass')))
+    .filter(i => !i.recDrafted && !i.userAdded && (isOpen(i) || S.itemState[i.id] || S.undone?.[i.id] || (i.proposedWrites?.length && i.status !== 'pass')))
     .map(i => { const st = S.itemState[i.id] || {};
       const decision = st.status === 'applied' ? 'applied' : st.status === 'dismissed' ? 'dismissed' : S.undone?.[i.id] ? 'undone' : 'not acted';
       return { itemId: i.id, module: i.module, kind: i.kind || null, title: String(i.title || '').slice(0, 200), severity: i.status === 'fail' ? i.severity : 'info', decision,
         at: st.at || (S.undone?.[i.id] ?? null) }; });
+}
+/** Write a card's fix into the open EZ page (never saved). → '' when done, else why not (shown on the button). */
+async function applyItem(i) {
+  try {
+    // drafted U/W answers never carry EZ field keys / photo ids into EZ (reviews made before the server cleaned them)
+    const writes = i.proposedWrites.map(w => w.kind === 'text' && i.module === 'uwConcerns' ? { ...w, value: String(w.value).split(/\r?\n/).map(noCodes).join('\n') } : w);
+    const r = await send({ type: 'APPLY', tabId: S.tab, writes });
+    const ok = r.results.filter(x => x.ok);
+    if (!ok.length) return r.results[0]?.reason || 'Not on this page';
+    S.itemState[i.id] = { status: 'applied', at: Date.now(), keys: ok.map(x => x.resolved), prev: ok.map(x => ({ key: x.resolved, prev: x.prev, kind: x.kind })) };
+    S.undoStack = S.undoStack.filter(x => x !== i.id).concat(i.id);
+    if (S.prep?.orderId === S.orderId) S.prep = null;   // the form changed: Run reads it again
+    // no toast: the card says "Applied in EZ · Undo" and the undo bar opens for a moment ("not saved yet")
+    if (!i.userAdded) feedback(i, 'applied', { partial: ok.length < r.results.length });
+    await saveState(); render();
+    return '';
+  } catch (err) { return err.message; }
 }
 async function saveState() { await chrome.storage.session.set({ ['items_' + S.analysis.analysisId]: S.itemState, ['undone_' + S.analysis.analysisId]: S.undone || {} }).catch(() => {}); }
 function feedback(i, decision, extra = {}) {
@@ -797,18 +844,17 @@ async function onPanelClick(e) {
   if (['apply', 'applyphotos', 'undo'].includes(act) && S.prep?.orderId === S.orderId) S.prep = null;   // the form changed: Run reads it again
   if (act === 'apply' && i) {
     b.disabled = true; b.textContent = 'Applying…';
+    const why = await applyItem(i);
+    if (why) b.textContent = why;
+  } else if (act === 'removerec' && i) {   // a recommendation the reviewer added in the viewer: deleted on the server
+    b.disabled = true;
     try {
-      // drafted U/W answers never carry EZ field keys / photo ids into EZ (reviews made before the server cleaned them)
-      const writes = i.proposedWrites.map(w => w.kind === 'text' && i.module === 'uwConcerns' ? { ...w, value: String(w.value).split(/\r?\n/).map(noCodes).join('\n') } : w);
-      const r = await send({ type: 'APPLY', tabId: S.tab, writes });
-      const ok = r.results.filter(x => x.ok);
-      if (!ok.length) { b.textContent = r.results[0]?.reason || 'Not on this page'; return; }
-      S.itemState[i.id] = { status: 'applied', at: Date.now(), keys: ok.map(x => x.resolved), prev: ok.map(x => ({ key: x.resolved, prev: x.prev, kind: x.kind })) };
-      S.undoStack = S.undoStack.filter(x => x !== i.id).concat(i.id);
-      // no toast: the card says "Applied in EZ · Undo" and the undo bar opens for a moment ("not saved yet")
-      feedback(i, 'applied', { partial: ok.length < r.results.length });
-      await saveState(); render();
-    } catch (err) { b.textContent = err.message; }
+      await send({ type: 'API', method: 'DELETE', path: `/v1/orders/${S.orderId}/user-recs/${encodeURIComponent(i.id)}` });
+      const rm = S.analysis.modules.recommendations; rm.items = rm.items.filter(x => x.id !== i.id); render();
+      toast('Recommendation removed', { label: 'Undo', run: async () => {
+        const r = await send({ type: 'API', method: 'POST', path: `/v1/orders/${S.orderId}/user-recs`, body: { photoId: i.photoId, text: i.after, requirement: i.requirement } }).catch(() => null);
+        if (r?.item) { rm.items.push(r.item); render(); flashCard(r.item.id); } } });
+    } catch (err) { b.disabled = false; b.textContent = friendlyError(err); }
   } else if (act === 'applyphotos') {   // every suggested rec photo whose picker is on the open page, one click
     b.disabled = true; b.textContent = 'Applying…';
     const done = [];
@@ -1012,7 +1058,7 @@ function renderUndoBar() {
 async function revertItem(id) {
   const st = S.itemState[id]; if (!st || st.status !== 'applied') return null;
   const r = await send({ type: 'REVERT', tabId: S.tab, keys: st.prev || st.keys || [] }).catch(e => ({ ok: false, error: e.message }));
-  const i = findItem(id); if (i) feedback(i, 'reverted');
+  const i = findItem(id); if (i && !i.userAdded) feedback(i, 'reverted');
   (S.undone ||= {})[id] = Date.now();   // remembered for the QC outcome
   delete S.itemState[id]; S.undoStack = S.undoStack.filter(x => x !== id);
   return r;
