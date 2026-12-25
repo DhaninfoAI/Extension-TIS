@@ -79,9 +79,14 @@ Implied by the client docs (the KB is literally a *QC* knowledge base):
 
 ## Decisions so far
 
+- 2026-12-26: The recommendation library is a fixed list of standard recommendations (`backend/rules/recommendations.json`),
+  the same for every organisation, instead of being built from past orders: cleaner wording, no slow build, nothing from
+  one order shown in another. No database table; the dashboard's Rec library tab is removed. Reviewers can still write
+  their own text for an order. Replaces the 2026-12-17 decision below.
 - 2026-12-17: Recommendation library: past recommendations of the organisation's orders + reviewer-added ones, searched
   as you type in the viewer (keyword search with part-words and typos, MiniSearch in the browser; no AI cost). Admins
-  curate it on the dashboard (hide, Standard, edit, add). Same client's wording ranks higher.
+  curate it on the dashboard (hide, Standard, edit, add). 2026-12-24: the order count and client name are not shown or
+  sent any more (they were never stored), and the same client's wording no longer ranks higher.
 - 2026-12-16: Reviewers can add a recommendation from a photo in the viewer (text + Required/Advisory). Kept on the server
   per order; shown at once on the panel's Recs tab and written into EZ's Recommendations form when it is open. No
   "mark as hazard" step (any photo can be a rec photo) and no learning feedback for now.

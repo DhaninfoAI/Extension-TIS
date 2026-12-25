@@ -106,7 +106,6 @@ body.viewer { min-width: 720px; }
 .pv-info .ac-opt.on { box-shadow: inset 2px 0 0 var(--accent); }
 .pv-info .ac-opt .t { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .pv-info .ac-opt .t b { font-weight: 600; color: var(--ink); }
-.pv-info .ac-opt .m { font-size: 11px; color: var(--muted); }
 .pv-info .ac-photo { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px dashed var(--line); border-radius: 10px; }
 .pv-info .ac-photo .ac-opt { border: 1px solid var(--line-2); background: var(--card-2); }
 .pv-info .ac-photo .ac-opt:hover { border-color: var(--accent); }

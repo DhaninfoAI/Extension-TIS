@@ -134,10 +134,10 @@ Plus a separate **web admin** for TIS managers (rules, hazard library, analytics
   Save). On another page the card offers **Open Recommendations**; **Remove** (with Undo in the toast) instead of
   Dismiss. The viewer lists "Recommendations you added" for the photo and tags it **Rec**. The photo does not need EZ's
   Hazard mark: every photo is in every photo picker. No feedback is sent for these cards.
-  **Search past recommendations** (2026-12-17): typing in the box (2+ letters) opens a list under it with up to 8 past
-  recommendations of the organisation (matched words in bold, "Standard · Used on N orders · client"); ↑ ↓ + Enter or a
+  **Search standard recommendations** (2026-12-17, fixed list since 2026-12-26): typing in the box (2+ letters) opens a list under it with up to 8 standard
+  recommendations (matched words in bold); ↑ ↓ + Enter or a
   click puts the text in the box (still editable), Esc closes the list only. With the box empty: "Suggested for this
-  photo" (up to 3, from what the AI saw). Admins manage the list on the dashboard's **Rec library** tab.
+  photo" (up to 3, from what the AI saw; only good matches, so sometimes none). The list is a file on the server (`rules/recommendations.json`).
 - **Narrative tab: draft + question set** (built 2026-11-06): "Draft narrative" block above the issues (word count,
   "N facts to confirm" note, collapsed text with Show all, **Replace narrative in EZ** / Put draft in EZ (Apply → Undo
   restores the old text), Copy, Don't use; Open General Form when the narrative box isn't on the page), then "TIS

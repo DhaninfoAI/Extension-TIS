@@ -199,10 +199,10 @@ function addForm(p, f) {
   const used = f.recs.length || f.added.length;
   return `<h3>Add a recommendation</h3>
     <div class="addrec">
-      <label class="small muted" for="arText">Recommendation text${V.lib?.size ? ' <span class="ac-tip">· type to search past recommendations</span>' : ''}</label>
+      <label class="small muted" for="arText">Recommendation text${V.lib?.size ? ' <span class="ac-tip">· type to search standard recommendations</span>' : ''}</label>
       <div class="ac-wrap">
         <textarea id="arText" rows="4" maxlength="2000" placeholder="e.g. Repair the damaged handrail on the rear stairs." role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="arList">${esc(d.text)}</textarea>
-        <div id="arList" class="ac" role="listbox" aria-label="Past recommendations" hidden></div>
+        <div id="arList" class="ac" role="listbox" aria-label="Standard recommendations" hidden></div>
       </div>
       ${!d.text.trim() ? photoSuggestions(p) : ''}
       <div class="small hint" id="arHint" aria-live="polite">${esc(recHint(d.text))}</div>
@@ -221,19 +221,18 @@ function addForm(p, f) {
 async function loadLibrary() {
   V.lib = null;
   const r = await send({ type: 'API', method: 'GET', path: '/v1/rec-library' }).catch(() => null);
-  if (r?.entries?.length) V.lib = createRecSearch(r.entries, { client: V.snapshot?.order?.client || '' });
+  if (r?.entries?.length) V.lib = createRecSearch(r.entries);
 }
 const AC = { items: [], active: -1, timer: null };
-const usedOn = e => [e.standard ? 'Standard' : '', e.uses ? `Used on ${e.uses} order${e.uses === 1 ? '' : 's'}` : '', e.clients?.[0] || ''].filter(Boolean).join(' · ');
-/** While the box is empty: past recommendations close to what the AI saw in this photo. */
+/** While the box is empty: standard recommendations close to what the AI saw in this photo. */
 function photoSuggestions(p) {
   if (!V.lib) return '';
   const ins = V.insights[p.imageId], f = photoFacts(p.imageId);
-  const about = [ins?.description, ...(ins?.hazards || []).map(h => `${h.evidence || ''} ${h.recommendation || ''}`), ...f.hz.map(i => i.title), p.caption].filter(Boolean).join(' ');
-  const list = V.lib.similar(about, 3); if (!list.length) return '';
+  const problem = [...(ins?.hazards || []).map(h => `${h.evidence || ''} ${h.recommendation || ''}`), ...f.hz.map(i => i.title)].join(' ');
+  const list = V.lib.similar([ins?.description, p.caption].filter(Boolean).join(' '), 3, problem); if (!list.length) return '';
   AC.photo = list;
   return `<div class="ac-photo"><div class="small muted">Suggested for this photo</div>${list.map((e, n) => `<button type="button" class="ac-opt" data-pv="acphoto" data-n="${n}">
-    <span class="t">${esc(e.text)}</span><span class="m">${esc(usedOn(e))}</span></button>`).join('')}</div>`;
+    <span class="t">${esc(e.text)}</span></button>`).join('')}</div>`;
 }
 function acRender() {
   const box = $('arList'), ta = $('arText'); if (!box || !ta) return;
@@ -241,7 +240,7 @@ function acRender() {
   box.hidden = !open; ta.setAttribute('aria-expanded', String(open));
   if (!open) { ta.removeAttribute('aria-activedescendant'); return; }
   box.innerHTML = AC.items.map((e, n) => `<div class="ac-opt${n === AC.active ? ' on' : ''}" role="option" id="arOpt${n}" aria-selected="${n === AC.active}" data-n="${n}">
-    <span class="t">${highlight(e.text, e.terms)}</span><span class="m">${esc(usedOn(e))}</span></div>`).join('');
+    <span class="t">${highlight(e.text, e.terms)}</span></div>`).join('');
   if (AC.active >= 0) { ta.setAttribute('aria-activedescendant', 'arOpt' + AC.active); $('arOpt' + AC.active)?.scrollIntoView({ block: 'nearest' }); }
   else ta.removeAttribute('aria-activedescendant');
 }
