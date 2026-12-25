@@ -81,3 +81,31 @@ body.viewer { min-width: 720px; }
 .nside .kept { font-size: 12px; color: var(--muted); margin-top: 14px; }
 
 @media (max-width: 1100px) { .ncols { grid-template-columns: 1fr; } .nside { position: static; max-height: none; } .pv-info { width: 280px; } }
+
+/* add a recommendation from the open photo (notes column) */
+.pv-info .addrec { display: flex; flex-direction: column; gap: 8px; }
+.pv-info .addrec textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 84px; font: inherit; font-size: 13px; line-height: 1.45;
+  color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+.pv-info .addrec textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.pv-info .addrec .hint { color: var(--amber); min-height: 0; }
+.pv-info .addrec .hint:empty { display: none; }
+.pv-info .addrec .seg { margin: 0; }
+.pv-info .addrec .row { display: flex; align-items: center; gap: 10px; }
+.pv-info .addrec p { margin: 0; }
+.pv-info .err { color: var(--red); }
+.pv-info .hz.added .small { display: block; margin-top: 4px; }
+
+/* recommendation library: suggestions while typing (combobox) and for the open photo */
+.pv-info .ac-tip { color: var(--muted); font-weight: 400; }
+.pv-info .ac-wrap { position: relative; }
+.pv-info .ac { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; max-height: 300px; overflow-y: auto;
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-lg); padding: 4px; }
+.pv-info .ac-opt { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; padding: 7px 9px; border-radius: 7px; cursor: pointer;
+  font: inherit; font-size: 12.5px; line-height: 1.4; color: var(--ink); background: transparent; border: 0; }
+.pv-info .ac-opt:hover, .pv-info .ac-opt.on { background: var(--chip); }
+.pv-info .ac-opt.on { box-shadow: inset 2px 0 0 var(--accent); }
+.pv-info .ac-opt .t { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pv-info .ac-opt .t b { font-weight: 600; color: var(--ink); }
+.pv-info .ac-photo { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px dashed var(--line); border-radius: 10px; }
+.pv-info .ac-photo .ac-opt { border: 1px solid var(--line-2); background: var(--card-2); }
+.pv-info .ac-photo .ac-opt:hover { border-color: var(--accent); }

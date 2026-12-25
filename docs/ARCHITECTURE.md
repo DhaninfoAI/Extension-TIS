@@ -61,6 +61,8 @@ Improvement list.
 extension/
 ├── manifest.json            MV3; hosts *.ezsurveyform.com + localhost:4010; side panel; content scripts on /cgi-bin/*
 ├── common/config.js         apiBase (default localhost:4010) + optional developer token (empty by default)
+├── common/rec-search.js     search-as-you-type over the recommendation library (viewer); uses common/minisearch.js
+│                            (MiniSearch 7.2.0, MIT, copied as-is: the extension has no build step)
 ├── background/background.js service worker: sign-in (tokens in chrome.storage.local.auth, refresh before expiry,
 │                            one retry after a 401), message router, backend proxy (api()), order pipeline
 │                            (BUILD_SNAPSHOT → PUT snapshot → FETCH_PHOTOS in batches of 6 → POST photos →
@@ -84,7 +86,9 @@ Panel → worker messages: `AUTH_STATE, LOGIN, LOGOUT, GET_CONFIG (incl. `bearer
 FEEDBACK, FOCUS, FOCUS_PHOTO, APPLY, REVERT, PRESENT, HIGHLIGHT, CLEAR_HIGHLIGHT, SHOW_PHOTOS` (the worker forwards
 page actions to the EZ tab's content script). Worker → panel: `PROGRESS`, `AUTH_CHANGED` (session ended → sign-in card). Every worker reply to a call that needs
 sign-in carries `signIn: true` when nobody is signed in. Content → panel: `PAGE_DETECTED`.
-Panel → viewer: `VIEWER_SHOW` (re-point an open viewer window). The viewer uses the same worker messages
+Panel → viewer: `VIEWER_SHOW` (re-point an open viewer window). Viewer → panel: `USER_REC_ADDED { orderId, item }` (a
+recommendation added from a photo; the panel shows it on the Recs tab and applies it when the Recommendations form is
+open; `chrome.storage.session.pendingRec` covers a panel that was closed; the worker ignores both messages). The viewer uses the same worker messages
 (`GET_CONFIG, LATEST, API, FOCUS, FOCUS_PHOTO`). Panel state that must survive closing it (item decisions, undo
 values) is in `chrome.storage.session` as `items_<analysisId>`; the theme and tile size in `chrome.storage.local`.
 

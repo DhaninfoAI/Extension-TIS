@@ -1,7 +1,62 @@
 # Roadmap: what's built, what's next, how to save the operator clicks
 
-> Last updated 2026-11-05 (v0.4.0). The single list of open work: click-saving ideas + the improvement list (§ at the end). When something here is built, move it to "Built"
+> Last updated 2026-12-26. The single list of open work: click-saving ideas + the improvement list (§ at the end). When something here is built, move it to "Built"
 > and note it in `FRONTEND_SPEC.md` §2.8 / `ARCHITECTURE.md` §2a.
+
+## Status of the two recommendation features (2026-12-24): built, on a branch, not released
+
+"Add a recommendation from a photo" (2026-12-16) and the "recommendation library" (2026-12-17), both below, are
+finished and pass `npm test` and the harness previews, but:
+
+- **Committed on branch `photo-recommendations`** in both repos (2026-12-24), not merged into `main`.
+  - Backend: `lib/user-recs.mjs`, `lib/rec-library.mjs` (new), `rules/recommendations.json` (new), `lib/store.mjs`, `server.mjs`, `public/dashboard.html`,
+    `public/harness-chrome-stub.js`, `scripts/local-test.mjs`, `test/user-recs.mjs`, `test/rec-library.mjs` (new),
+    `package.json`, `README.md`.
+  - Extension: `viewer/viewer.js|css`, `sidepanel/sidepanel.js`, `background/background.js`, `common/rec-search.js`,
+    `common/minisearch.js` (new), `docs/*.md`.
+  - **Do not commit `extension/common/config.js`**: it holds local testing values (`apiBase` localhost:4010,
+    `token: 'dev-token'`, marked "do not commit"). Restore it with `git checkout common/config.js` before a release.
+- **Not yet tried in a real EZ tab.** Test on sandbox order 1166305 (Photo viewer → Add a recommendation for this
+  photo → type to see suggestions → Add → panel Recs tab), with the extension pointed at the local test backend
+  (launch config `tis-backend-local-test`, file store, never emails).
+- **Release order: server first, then the extension.** The extension calls `/v1/orders/:id/user-recs` and
+  `/v1/rec-library`. Against an older server the viewer just shows no suggestions, but **Add** fails. So: push the
+  backend → on the server `git pull` + `deploy/update.sh` (no database change: the new collection `userRecs` is
+  rows in the same `tisqc_docs` table; the library is a file in the repo) → then bump the extension version (1.0.7 now) and publish.
+- Hours given to the customer for this work: 24 (see `SmartFill-hours.docx` in the project root).
+
+## Built (2026-12-17, fixed list since 2026-12-26): recommendation library with search-as-you-type
+
+The viewer's "Add a recommendation" box suggests **standard recommendations** while you type (from 2 letters; word
+starts and small typos match, every typed word must match, ranked by rarer words; ↑ ↓ Enter / click picks, Esc closes;
+the text stays editable, and reviewers can still write their own, which is not added to the list). The list is
+`backend/rules/recommendations.json`: 240 entries in 20 categories, written 2026-12-26 from the live orders'
+recommendations (137, merged and reworded), the TIS hazard guide (26) and our own additions (77). The same for every
+organisation, sent by `GET /v1/rec-library`; no database table and no dashboard tab (the **Rec library** tab, its admin
+routes and the collection `recLibrary` were removed before release). To change it: edit the file, restart / deploy.
+Each entry has `keywords` (other words people type: "bbq", "GFI"; searched, never shown) and sometimes `only` (suggested
+for a photo only when it mentions one of these words, e.g. a breaker brand).
+With the box empty it shows up to 3 "Suggested for this photo", found from the words of what the AI saw in it: generic
+words (repair, building, area…; `GENERIC` in `common/rec-search.js`) don't count, two subject words must match (one if
+the entry is mostly about that), with a hazard one of them must come from the hazard, and results under 40% of the best
+are left out, so there may be none. Search: MiniSearch 7.2.0 (MIT, `extension/common/minisearch.js`, copied as-is)
+wrapped by `common/rec-search.js`. Tests: `test/rec-library.mjs` (9). Not yet in a real EZ tab.
+**Open:** TIS to confirm the wording, the 77 additions and the figures (e.g. quarterly hood cleaning for every kitchen);
+every few months, look at what reviewers wrote themselves and add the good ones. EZ's own rec library popup
+(`loadreclibrary`) is not linked on TIS forms.
+
+## Built (2026-12-16): add a recommendation from a photo (viewer)
+
+The reviewer writes a recommendation for the photo open in the viewer (text, Required / Advisory, **Add**). It is kept
+on the server per order (`/v1/orders/:id/user-recs`, collection `userRecs`, so it survives a closed panel, a browser
+restart and a new review) and appears at once on the panel's **Recs** tab as "Added by you" (`USER_REC_ADDED`, no
+reload). With EZ's Recommendations form open it is written straight in (next free "Add another recommendation" slot +
+its photo picker), otherwise the card offers Open Recommendations; Remove deletes it. Decided with the user: no "mark
+as hazard" step (EZ lists every photo in every photo picker; the Hazard mark only sorts the list) and no learning
+feedback for now. Files: `viewer/viewer.js|css`, `sidepanel/sidepanel.js`, `background/background.js`,
+`backend/lib/user-recs.mjs`, `server.mjs`, `lib/store.mjs`, harness stub (cross-tab channel), `test/user-recs.mjs` (9).
+Checked in the harness (light + dark, panel width): Add → Recs tab + applied, Undo → Apply / Remove, Remove + Undo
+toast, off the Recommendations form → Open Recommendations. Not yet tried in a real EZ tab.
 
 ## Built (2026-12-16): "running low on photos" email
 

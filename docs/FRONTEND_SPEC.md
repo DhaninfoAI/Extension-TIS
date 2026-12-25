@@ -124,6 +124,20 @@ Plus a separate **web admin** for TIS managers (rules, hazard library, analytics
   2026-11-10. **Narrative**: the full text in a reading column with the
   flagged sentences highlighted (click ↔ issue card), word count, Copy text ("Show in EZ" removed 2026-11-10); a **Current / Draft** switch when
   a draft exists (2026-11-06; `[[confirm: …]]` facts highlighted, Copy copies the draft). Read-only: the window never writes into EZ.
+- **Add a recommendation from a photo** (built 2026-12-16): in the viewer's notes column, **Add a recommendation for this
+  photo** opens a text box (pre-filled with the AI's suggested rec for the photo, if any), Required / Advisory, **Add**
+  (Ctrl+Enter) / Cancel. A TIS-style hint shows under the text ("start with an action, e.g. Replace…", not "Recommend…"
+  or a bare hazard; never blocks). "This photo is already used for a recommendation." when it is. Add stores it on the
+  server for the order and the panel switches to **Recs** at once (no reload) with a card "Added by you · Recommendation
+  you added". With the Recommendations form open in EZ, the panel applies it right away: the text goes into the next free
+  "Add another recommendation" slot and the photo is picked in that slot's photo picker (Undo as usual; the reviewer clicks
+  Save). On another page the card offers **Open Recommendations**; **Remove** (with Undo in the toast) instead of
+  Dismiss. The viewer lists "Recommendations you added" for the photo and tags it **Rec**. The photo does not need EZ's
+  Hazard mark: every photo is in every photo picker. No feedback is sent for these cards.
+  **Search standard recommendations** (2026-12-17, fixed list since 2026-12-26): typing in the box (2+ letters) opens a list under it with up to 8 standard
+  recommendations (matched words in bold); ↑ ↓ + Enter or a
+  click puts the text in the box (still editable), Esc closes the list only. With the box empty: "Suggested for this
+  photo" (up to 3, from what the AI saw; only good matches, so sometimes none). The list is a file on the server (`rules/recommendations.json`).
 - **Narrative tab: draft + question set** (built 2026-11-06): "Draft narrative" block above the issues (word count,
   "N facts to confirm" note, collapsed text with Show all, **Replace narrative in EZ** / Put draft in EZ (Apply → Undo
   restores the old text), Copy, Don't use; Open General Form when the narrative box isn't on the page), then "TIS
