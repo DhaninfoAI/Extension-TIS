@@ -22,7 +22,7 @@ finished and pass `npm test` and the harness previews, but:
 - **Release order: server first, then the extension.** The extension calls `/v1/orders/:id/user-recs` and
   `/v1/rec-library`. Against an older server the viewer just shows no suggestions, but **Add** fails. So: push the
   backend → on the server `git pull` + `deploy/update.sh` (no database change: the new collection `userRecs` is
-  rows in the same `tisqc_docs` table; the library is a file in the repo) → then bump the extension version (1.0.7 now) and publish.
+  rows in the same `tisqc_docs` table; the library is a file in the repo) → then bump the extension version (1.0.8 set 2026-12-26, not published yet) and publish.
 - Hours given to the customer for this work: 24 (see `SmartFill-hours.docx` in the project root).
 
 ## Built (2026-12-26, not released): unanswered questions and empty sections (Checks tab)
