@@ -43,6 +43,17 @@
   // Sandbox forms (2026-11-09): 2 per inspection form (Date of Survey, Opinion of Risk), 12 on the order form.
   const isRequired = (d, key, el) => !!(d.getElementById('reqsize' + key) || d.getElementById('reqsize' + el.name));
 
+  /** EZ's flag('cbox','No-a|No-b|','F2_…','<recId>', 2,'<line>','<sec_copy>') → { trigger[], id, line }, or null when the
+   *  answer needs no recommendation. Answers may contain brackets ("Face-sealed (barrier) EIFS Assembly") and lines escaped quotes ("within 100\' of risk"),
+   *  a list may end with '|' (a blank answer is not a trigger), and an empty recId means EZ asks for none
+   *  ("Sprinkler protection" = No on the Seneca forms: false must-fix card on 1168082). */
+  function parseFlag(attr) {
+    const m = /flag\(((?:'(?:\\.|[^'\\])*'|[^')])*)\)/.exec(attr || ''); if (!m) return null;
+    const args = [...m[1].matchAll(/'((?:\\.|[^'\\])*)'|([^,\s][^,]*)/g)].map(x => (x[1]?.replace(/\\(.)/g, '$1') ?? x[2]).trim());
+    if (!args[3]) return null;
+    return { trigger: (args[1] || '').split('|').filter(t => t.trim()), id: args[3], line: clean(args[5] || '') };
+  }
+
   /** Parse one form page into { sections[] } (+ recs found on a Recommendations form). */
   function parseForm(d) {
     const m = d.forms.myform; if (!m) return { sections: [], recs: [] };
@@ -50,7 +61,8 @@
     for (const cb of d.querySelectorAll('input[name^=cbox]')) {
       const [sid, copy] = cb.name.replace('cbox', '').split('_');
       const title = clean(cb.closest('tr')?.textContent).replace(/PgBr.*|Omit Section.*/i, '').trim();
-      secs.set(`${sid}_${copy}`, { sectionId: sid, copy: Number(copy), title, omitted: cb.hasAttribute('checked'), internal: /qc checklist/i.test(title), fields: [] });
+      secs.set(`${sid}_${copy}`, { sectionId: sid, copy: Number(copy), title, omitted: cb.hasAttribute('checked'), internal: /qc checklist/i.test(title),
+        canOmit: /omitsection\(/.test(cb.getAttribute('onclick') || ''), fields: [] });   // every section has the box, but EZ shows it (and wires it up) only on some
     }
     const groups = new Map();
     for (const el of m.elements) {
@@ -66,10 +78,8 @@
     // list already holds that line (found on 1168084, 2026-11-08).
     const areas = [...d.querySelectorAll('textarea[name]')];
     const recOf = attr => {
-      const m = /flag\(([^)]*)\)/.exec(attr || ''); if (!m) return undefined;
-      const args = [...m[1].matchAll(/'([^']*)'|([^,\s][^,]*)/g)].map(x => (x[1] ?? x[2]).trim());
-      const trigger = (args[1] || '').split('|').filter(t => t.trim()), id = args[3];   // 'A|B|' ends with '|': a blank answer is not a trigger if (!id) return undefined;
-      const line = clean(args[5] || '');
+      const fl = parseFlag(attr); if (!fl) return undefined;
+      const { trigger, id, line } = fl;
       if (/_/.test(id) || d.getElementsByName('F13_' + id).length) return { key: 'F13_' + id, trigger, text: '', box: 'question' };
       const box = areas.find(t => t.name.endsWith('_' + id) && /^F\d+_\d+_\d+_\d+$/.test(t.name));
       // Seneca General-Property Only (v17) points to the list 10705169 but has no such box (1168090, 2026-11-08):
@@ -283,5 +293,5 @@
     return '/orders/' + String(orderId).padStart(7, '0').split('').join('/') + '/' + imageId + size + (ext || '.jpg');
   }
 
-  self.TIS_SNAPSHOT = { build, parseForm, parseOrder, captions, images, photoUrl };
+  self.TIS_SNAPSHOT = { build, parseForm, parseFlag, parseOrder, captions, images, photoUrl };
 })();

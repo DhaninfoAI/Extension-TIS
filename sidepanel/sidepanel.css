@@ -219,6 +219,9 @@ body.unsupported main > :not(#platformNote), body.unsupported #pageBar, body.uns
 .ev { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
 .ev button { font-size: 11px; padding: 2px 9px; border-radius: 99px; border: 0; background: var(--chip); color: var(--ink-2); cursor: pointer; }
 .ev button:hover { background: var(--brand-soft); color: var(--ink); }
+.blanks { display: flex; flex-direction: column; gap: 4px; margin-top: 7px; }
+.blanks button { font: inherit; font-size: 12px; line-height: 1.4; text-align: left; padding: 5px 9px; border-radius: 8px; border: 0; background: var(--chip); color: var(--ink-2); cursor: pointer; }
+.blanks button:hover { background: var(--brand-soft); color: var(--ink); }
 .actions { display: flex; gap: 6px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
 .actions .primary.sm { border-radius: 9px; }
 .actions .state { font-size: 12px; font-weight: 500; color: var(--green); }

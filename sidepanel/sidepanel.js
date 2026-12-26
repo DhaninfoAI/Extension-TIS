@@ -263,7 +263,8 @@ async function prepare(orderId) {
   try {
     const r = await send({ type: 'PREPARE', tabId: S.tab, orderId });
     if (S.prep?.orderId === orderId) { S.prep = { orderId, state: 'ready', ...r }; checkAllowance(orderId); }
-    if (!S.snapshot && S.orderId === orderId) { await loadIndex(); renderQuickLinks(); }   // the order's forms, for the quick links
+    // always: the panel may hold the copy of an earlier review, from before a form was added (1166310, 2026-12-26)
+    if (S.orderId === orderId) { await loadIndex(); renderQuickLinks(); }
   }
   catch (e) { if (S.prep?.orderId === orderId) S.prep = { orderId, state: 'error', error: friendlyError(e).replace(/\.$/, '') }; }
   showOrderHint();
@@ -353,7 +354,7 @@ async function showAnalysis(a) {
   S.analysis = a; refreshUsage();   // a finished review may have used photos
   const stored = await chrome.storage.session.get(['items_' + a.analysisId, 'undone_' + a.analysisId]).catch(() => ({}));
   S.itemState = stored['items_' + a.analysisId] || {}; S.undone = stored['undone_' + a.analysisId] || {};
-  if (!S.index) await loadIndex();
+  await loadIndex();   // a review reads the order again: forms, fields and photos may have changed
   renderHero(); renderScore(); renderAiNote(); render();
   await checkPresence();
   const { pendingRec } = await chrome.storage.session.get('pendingRec').catch(() => ({}));   // added in the viewer while the panel was closed
@@ -404,9 +405,12 @@ function renderAiNote() {
 }
 
 async function loadIndex() {
+  const orderId = S.orderId;
   try {
-    const s = (await send({ type: 'API', method: 'GET', path: `/v1/orders/${S.orderId}/snapshot` })).snapshot;
+    const s = (await send({ type: 'API', method: 'GET', path: `/v1/orders/${orderId}/snapshot` })).snapshot;
+    if (S.orderId !== orderId) return;   // another order was opened meanwhile
     S.snapshot = s; S.index = {};
+    for (const f of s.forms) for (const sec of f.sections) S.index[`cbox${sec.sectionId}_${sec.copy || 1}`] = { formId: f.formId, form: f.name, section: sec.title };   // Omit Section box
     for (const f of s.forms) for (const sec of f.sections) for (const x of sec.fields) {
       const info = { formId: f.formId, form: f.name, section: sec.title };
       S.index[x.key] = info; if (x.comment) S.index[x.comment.key] = info; if (x.rec) S.index[x.rec.key] = S.index[x.rec.key] || info;
@@ -415,7 +419,7 @@ async function loadIndex() {
     for (const r of s.recommendations || []) S.index[r.key] = { formId: recForm?.formId, form: recForm?.name || 'Recommendations', section: 'Recommendations' };
     S.recForm = recForm;
     for (const f of s.forms) for (const sec of f.sections) for (const x of sec.fields) if (x.rec?.key) S.recToQ[x.rec.key] = x.key;
-  } catch { S.index = {}; }
+  } catch { S.index ||= {}; }   // keep what was read before
 }
 const formFor = key => {
   if (/^caption\d+/.test(key)) return { images: true, form: 'Images page' };
@@ -557,6 +561,9 @@ function card(i, { compact = false } = {}) {
   const comment = writes.find(w => w.kind === 'text' && i.module === 'questions');
   const evForms = new Set((i.evidence?.fields || []).slice(0, 3).map(k => formFor(k)?.formId).filter(Boolean).map(String));
   const fields = (i.evidence?.fields || []).slice(0, 3).map(k => `<button data-act="focus" data-key="${esc(k)}" title="${esc(secFull(formFor(k)?.section))}">↗ ${esc(formFor(k)?.form ? secName(formFor(k).section).slice(0, 34) : 'Show')}</button>`).join('');
+  // unanswered questions of one section: each one is a link to it in EZ
+  const blanks = i.blank?.length ? `<div class="blanks">${i.blank.map(q => `<button data-act="focus" data-key="${esc(q.key)}">${esc(q.label)}${q.comment ? ` <span class="muted">Comment: “${esc(q.comment)}”</span>` : ''}</button>`).join('')}</div>` : '';
+  const applyLabel = writes.length && writes.every(w => w.kind === 'omitSection') ? 'Omit section' : 'Apply';
   let actions = '';
   if (st.status === 'applied') actions = `<span class="state">Applied in EZ</span><button class="link sm" data-act="undo" data-id="${esc(i.id)}">Undo</button>`;
   else if (st.status === 'dismissed') actions = `<span class="why">Dismissed</span><button class="link sm" data-act="restore" data-id="${esc(i.id)}">Restore</button>`;
@@ -567,7 +574,7 @@ function card(i, { compact = false } = {}) {
     `<button class="ghost sm" data-act="removerec" data-id="${esc(i.id)}">Remove</button>`,
   ].join('');
   else if (i.status === 'fail') actions = [
-    writes.length ? (canApply ? `<button class="primary sm" data-act="apply" data-id="${esc(i.id)}">Apply</button>`
+    writes.length ? (canApply ? `<button class="primary sm" data-act="apply" data-id="${esc(i.id)}">${applyLabel}</button>`
       : S.demo ? '<span class="why">Open the order in EZ to apply</span>'
       : where?.images ? '<button class="ghost sm" data-act="openimages">Open Images page ↗</button><span class="why">to apply</span>'
       : where?.formId && !evForms.has(String(where.formId)) ? `<button class="ghost sm" data-act="openform" data-form="${esc(where.formId)}">Open ${esc(where.form)}</button>` : '') : '',
@@ -580,7 +587,7 @@ function card(i, { compact = false } = {}) {
     ${i.message && i.message !== i.title && !compact && !(i.module === 'captions' && i.suggested != null) ? `<p>${esc(i.message)}</p>` : ''}
     ${diff}${comment ? `<p class="small">Comment: “${esc(comment.value)}”</p>` : ''}
     ${thumbs(i.evidence?.photos || (i.photoId ? [i.photoId] : []))}
-    ${fields ? `<div class="ev">${fields}</div>` : ''}
+    ${blanks || (fields ? `<div class="ev">${fields}</div>` : '')}
     <div class="actions">${actions}</div>
   </article>`;
 }

@@ -193,6 +193,8 @@ Plus a separate **web admin** for TIS managers (rules, hazard library, analytics
   from the forms (total area, stories, units, year built, construction / ISO class, sprinklered) and the underwriter
   instructions. Empty or "*****" values are left out. The client company is never shown anywhere in the panel
   (order card, Overview, pricing notes).
+- **Unanswered questions** (Checks tab, built 2026-12-26): one card per section listing the questions with no box ticked
+  (click one to go to it); an untouched section EZ lets you omit gets **Omit section**; an empty form is one card.
 - **Square footage helper** (Checks tab, QC checklist 1.4, built 2026-11-01): form / narrative / prior SF, stories,
   expected outline (total ÷ stories); "Open in Google Earth ↗" and "Google Maps ↗" at the order address; measuring
   hint; "Measured outline" input → "✓ Within N%: tick 1.4" (≤ 15 %) or "✗ N% smaller/larger: question the square

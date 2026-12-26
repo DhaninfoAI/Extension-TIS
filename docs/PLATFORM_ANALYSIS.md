@@ -103,6 +103,10 @@ cbox<sectionId>_<copy>   = "Omit Section" checkbox
 pgbr<sectionId>_<copy>   = page-break checkbox
 ```
 
+Every section has a `cbox`, but EZ shows it only on some; only those have `onclick="omitsection('<sec>_<copy>')"`
+(checked 2026-12-26 on 13 form types; e.g. 15 of 30 on the General Form, none on Freeze or CMIC Wildfire). The title is
+not a reliable sign. The snapshot sends it as `canOmit`.
+
 `sectionCopy` > 1 when the inspector **duplicates a section** (e.g. Construction per
 building). 1166311 had 33 sections instead of 29 because of this.
 
@@ -287,6 +291,10 @@ reviewer clicks **Process Changes**. Same rule as forms: never submit, never tou
   (e.g. 10705169) shared by many questions → one long-text **hazard list** `F7_<sec>_<copy>_<recId>`, and the
   answer adds its `text` ("No CS burglar alarm system") as a line. **Seneca General-Property Only (v17)** points to
   10705169 too but has **no such box** (nowhere to write it).
+  Reading it (2026-12-26, all 2,618 on the 23 orders; `parseFlag` in `content/snapshot.js`): answers can contain brackets
+  ("Face-sealed (barrier) EIFS Assembly"), texts escaped quotes ("within 100\' of risk"), and an **empty `recId` means no
+  recommendation** ("Sprinkler protection" = No on Seneca: EZ itself adds "No sprinkler system" to the hazard list).
+  Some questions carry two `flag()` calls (the box, then a hazard line); only the first is used.
 - **Matches / prior surveys** (checked on live order 1168099, read-only, 2026-11-06): each match is an
   `a[href^="javascript:matchpop"]` whose text is "1151477 7/21/26", newest first, with an "(INFO)" link to
   `<script>?g=3&orderid=<prior>`. Camp Supplement (v10) keeps buildings in a type-16 table in "Section IV: Property

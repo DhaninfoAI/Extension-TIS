@@ -25,6 +25,43 @@ finished and pass `npm test` and the harness previews, but:
   rows in the same `tisqc_docs` table; the library is a file in the repo) → then bump the extension version (1.0.7 now) and publish.
 - Hours given to the customer for this work: 24 (see `SmartFill-hours.docx` in the project root).
 
+## Built (2026-12-26, not released): unanswered questions and empty sections (Checks tab)
+
+Nothing checked for questions with no box ticked. New built-in rule `form.unanswered_questions` (backend
+`lib/unanswered.mjs`, no AI), shown as cards on the Checks tab:
+
+- **Some questions blank** in an answered section: one card listing them, each a link to the question in EZ. When every
+  blank one has a comment ("Unknown", "N/A") the card is only advisory.
+- **Whole section untouched** (nothing ticked or typed): when EZ shows "Omit Section" there, an **Omit section** button
+  (ticks EZ's box; Undo works; the reviewer saves). Not offered when the order needs the section (Public Protection /
+  Exposures with property coverage, Liability Hazards with GL, Professional / Auto when ordered).
+- **Whole form empty**: one card for the form, not one per section.
+- Left out: omitted sections, TIS's QC Checklist. One-option boxes (CMIC Opinion of Risk) count as one question.
+
+Read-only look at the 52 forms of 23 orders: single blanks on 1166305, 1166309, 1166310, 1166311, 1168091, 1168093,
+1168096; a fully empty General Form on 1168085, 1168098, 1169277 and an empty Mobile Home Park form on 1166310.
+Checked with `npm test` (`test/unanswered.mjs`) and the harness; **not yet tried in a real EZ tab**. On a property-only
+order an untouched liability section can show here and in the older "not omitted" warning (`order.form_vs_coverage`).
+Release: server first; extension 1.0.7 works with it but shows "Apply" and no question list.
+
+## Fixed (2026-12-26, not released): a new form was missing from the "Go to" bar (1166310)
+
+The bar lists every form in the order's snapshot, but the panel loaded the snapshot once, when the order was opened: an
+older copy if the order was reviewed before. Mobile Home Park Program, not in that copy, stayed out even after a Run.
+The panel now loads it again after every read of the order and every review (`prepare`, `showAnalysis`). Extension only.
+
+## Fixed (2026-12-26, not released): "Part of the AI review didn't run" on 1166310 (yes/no answers)
+
+The AI's reply reached the model's 16,384-token output limit and stopped mid-JSON ("Unterminated string"). The order has
+an empty Mobile Home Park form, whose 138 blank questions were all sent to be verified. Now questions of an empty form
+are not sent (`isEmptyForm`, the Checks tab reports the form), and a reply cut off at the limit (`TruncatedError` in
+`lib/llm.mjs`) is asked once more in two halves. Test: `test/truncated.mjs`. Backend only.
+
+**Recommendation triggers misread on Seneca forms, fixed 2026-12-26 (extension, not released):** an empty recommendation id
+counted as "needs one" (false must-fix sprinkler card on 1168082; six orders affected), answers with brackets never
+matched (Face-sealed EIFS, "Yes (detail)" losses), and lines with an apostrophe were cut off. Fixed in `parseFlag`
+(`content/snapshot.js`); test `backend/test/flags.mjs`; re-read live on all 23 orders, 58 fields corrected.
+
 ## Built (2026-12-17, fixed list since 2026-12-26): recommendation library with search-as-you-type
 
 The viewer's "Add a recommendation" box suggests **standard recommendations** while you type (from 2 letters; word

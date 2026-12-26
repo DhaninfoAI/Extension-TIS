@@ -83,6 +83,8 @@ Implied by the client docs (the KB is literally a *QC* knowledge base):
   the same for every organisation, instead of being built from past orders: cleaner wording, no slow build, nothing from
   one order shown in another. No database table; the dashboard's Rec library tab is removed. Reviewers can still write
   their own text for an order. Replaces the 2026-12-17 decision below.
+- 2026-12-26: The Checks tab reports questions with no box ticked and offers to omit sections nobody filled in
+  (reviewer clicks; nothing is omitted automatically).
 - 2026-12-17: Recommendation library: past recommendations of the organisation's orders + reviewer-added ones, searched
   as you type in the viewer (keyword search with part-words and typos, MiniSearch in the browser; no AI cost). Admins
   curate it on the dashboard (hide, Standard, edit, add). 2026-12-24: the order count and client name are not shown or
