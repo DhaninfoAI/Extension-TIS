@@ -1,6 +1,6 @@
 # Roadmap: what's built, what's next, how to save the operator clicks
 
-> Last updated 2026-12-26. The single list of open work: click-saving ideas + the improvement list (§ at the end). When something here is built, move it to "Built"
+> Last updated 2026-12-28. The single list of open work: click-saving ideas + the improvement list (§ at the end). When something here is built, move it to "Built"
 > and note it in `FRONTEND_SPEC.md` §2.8 / `ARCHITECTURE.md` §2a.
 
 ## Status of the two recommendation features (2026-12-24): built, on a branch, not released
@@ -24,6 +24,16 @@ finished and pass `npm test` and the harness previews, but:
   backend → on the server `git pull` + `deploy/update.sh` (no database change: the new collection `userRecs` is
   rows in the same `tisqc_docs` table; the library is a file in the repo) → then bump the extension version (1.0.8 set 2026-12-26, not published yet) and publish.
 - Hours given to the customer for this work: 24 (see `SmartFill-hours.docx` in the project root).
+
+## Built (2026-12-28, not released): one photo total up to the valid-until date
+
+Photos per month and the reset on the 1st are gone: a licence has a start, one photo total and a valid-until day
+(`LICENSING.md` §1). Backend `lib/auth.mjs` (`photosUsed`, `planEnded`, conversion of old licences), `refuseReview` in
+`server.mjs` (Run and re-run), `lib/photo-alerts.mjs` (once per plan period), dashboard (Total photos, Start date, Renew
+plan), panel (Photos used, "Your plan has ended"). Admins have their own organisation `boost`, apart from every customer (`LICENSING.md` §2). Admins can delete an empty customer; after the release delete `gulshan-demo` and `gulshan-pathode` (confirmed by the user 2026-12-28). Tests: `test/plan-period.mjs`, `test/auth.mjs`. Checked in the harness;
+**not yet tried in Chrome on a real EZ tab**. Release: server first; **right after it, set each customer's total photos**
+(it starts as the old monthly amount) and check the valid-until dates. Extension 1.0.7 works with the new server but
+still says "this month" and shows a reset date; the new texts need 1.0.8, which must be packed again.
 
 ## Built (2026-12-26, not released): unanswered questions and empty sections (Checks tab)
 
@@ -846,9 +856,9 @@ customer uses it · **B** soon after · **C** before many customers · **D** ope
 | # | Idea | Why |
 |---|---|---|
 | B1 | **Billing**: plan purchase/renewal through Stripe or Razorpay, or at least a monthly **usage export (CSV)** per customer for invoicing | today plans and dates are set by hand |
-| B2 | **Alerts**: email + a banner in the extension at 80 % / 100 % of the month's photos; licence-expiry warning 14 days ahead; "seats full" notice to the admin | no surprises for the customer, upsell moment for you |
-| B3 | **Photo top-up packs** (extra photos valid until month end) separate from the plan's monthly photos | sell extra photos without changing the plan |
-| B4 | **Show the cost of an order before running it**: "This order will use 49 photos · 312 left this month" in the panel | the customer decides, fewer refused reviews |
+| B2 | **Alerts**: email + a banner in the extension at 80 % / 100 % of the plan's photos; licence-expiry warning 14 days ahead; "seats full" notice to the admin | no surprises for the customer, upsell moment for you |
+| B3 | **Photo top-up packs** (recorded separately from the plan's total; today an admin raises the total) | sell extra photos without changing the plan |
+| B4 | **Show the cost of an order before running it**: "This order will use 49 photos · 312 left in your plan" in the panel | the customer decides, fewer refused reviews |
 | B5 | **Customer manager role**: add/disable their own reviewers within their seats, see invoices/usage, request an upgrade | less admin work for you |
 | B6 | **Per-customer rules, notes and knowledge base** (today rules/TIS notes are global and the KB is TIS's) | needed for a second customer |
 | B7 | Password reset by email, **invite links** instead of temporary passwords, SSO (Microsoft / Google) for larger customers | standard for B2B |
@@ -871,7 +881,7 @@ customer uses it · **B** soon after · **C** before many customers · **D** ope
 | # | Idea |
 |---|---|
 | D1 | The rest of the click-saving list above: #1 Apply all safe fixes, #2 Accept all renames + "Process Changes" reminder, #3 auto-start + pre-analyse the queue, #5 fixes for another form applied on arrival, #7 Done → next order, #9 Go to Save, #10 remember dismissals across re-runs, #11 keyboard shortcuts, #4 QC checklist ticks (after TIS agrees) |
-| D2 | Photos left this month shown in the panel before **Run AI review** (with B4) |
+| D2 | Photos left shown in the panel before **Run AI review** (with B4) |
 | D3 | The viewer window does not notice a sign-out (keeps showing photos until reopened): close it or ask to sign in |
 | D4 | `sidepanel.js` is one ~830-line file: split into views, actions and sign-in modules so changes stay safe |
 | D5 | Automated test of the real extension in Chrome (Playwright loading the unpacked extension against the EZ replica); today only the harness and the writer page are automated |

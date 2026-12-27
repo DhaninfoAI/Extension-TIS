@@ -79,6 +79,12 @@ Implied by the client docs (the KB is literally a *QC* knowledge base):
 
 ## Decisions so far
 
+- 2026-12-28: **Admin accounts are fully apart from customers**: own organisation `boost`, own reviews; nothing an admin
+  does shows in or is charged to a customer, and the panel shows admins no photo count. Before, the admin account was in
+  TIS and charged to it (33 photos on 2026-12-01). `LICENSING.md` §2.
+- 2026-12-28: **One total of photos per plan, no monthly reset.** The photos can be used any time up to the valid-until
+  date, which is the last day reviews run (whole day, US Eastern). After it Run is off, but sign-in, the dashboard and
+  past reviews keep working. Renewing starts the count from 0. Replaces "photos per month" (2026-11-05). `LICENSING.md` §1.
 - 2026-12-26: The recommendation library is a fixed list of standard recommendations (`backend/rules/recommendations.json`),
   the same for every organisation, instead of being built from past orders: cleaner wording, no slow build, nothing from
   one order shown in another. No database table; the dashboard's Rec library tab is removed. Reviewers can still write

@@ -84,42 +84,52 @@ function showSignIn(message) {
   send({ type: 'AUTH_STATE' }).then(st => { if (st?.computer && !$('siComputer').value) $('siComputer').value = st.computer; }).catch(() => {});
   setTimeout(() => $('siEmail').focus(), 50);
 }
+/** A plan date ('YYYY-MM-DD'): the same day whatever the computer's time zone. */
+const planDay = d => new Date(d + 'T12:00:00').toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+/** "Starter plan · until 31 Dec 2026" */
+const planText = L => L ? `${L.planName || L.plan || ''} plan${L.validUntil ? ` · ${L.ended ? 'ended' : 'until'} ${planDay(L.validUntil)}` : ''}` : '';
 function renderAccount(st) {
-  const L = st.org?.licence, date = d => new Date(d).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+  const L = st.org?.licence;
   const name = st.user?.name || st.user?.email || '', initials = (name.match(/\b[A-Za-z]/g) || ['?']).slice(0, 2).join('').toUpperCase();
   const sub = [st.user?.email && st.user.email !== name ? st.user.email : '', st.org?.name].filter(Boolean).join(' · ');
   const computer = st.signedIn && !st.dev && st.computer ? `<span>This computer: ${esc(st.computer)}</span>` : '';
-  const plan = L ? `${L.planName || L.plan || ''} plan${L.expiresAt ? ` · until ${date(L.expiresAt)}` : ''}` : '';
+  const plan = planText(L);
   $('account').innerHTML = !st.signedIn ? '<p class="small muted">Not signed in</p>'
     : `<span class="avatar" aria-hidden="true">${esc(initials)}</span>
       <div class="who"><b>${esc(name)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}${computer}
-        ${st.dev ? '<span class="chip">Developer token</span>' : plan ? `<span class="chip">${esc(plan)}</span>` : ''}</div>`;
+        ${st.dev ? '<span class="chip">Developer token</span>' : plan ? `<span class="chip" id="planChip">${esc(plan)}</span>` : ''}</div>`;
   $('btnSignOut').hidden = !st.signedIn || !!st.dev;
   $('btnSignOut').onclick = async () => { await send({ type: 'LOGOUT' }).catch(() => {}); location.reload(); };
 }
-// ---------------------------------------------------------------- photo allowance (the plan's photos per month)
-/** Fresh from the server: how many of the plan's photos this month are used. A photo counts the first time it is
+// ---------------------------------------------------------------- photo allowance (one total for the plan) + valid until
+/** Fresh from the server: how many of the plan's photos are used, and whether the plan has ended. A photo counts the first time it is
  *  reviewed; re-running an order does not count it again. */
 async function refreshUsage() {
   const me = await send({ type: 'API', method: 'GET', path: '/v1/auth/me' }).catch(() => null);
   if (me?.org && !document.body.classList.contains('signed-out')) setOrg(me.org);   // picks up a logo changed on the dashboard
-  const cap = Number(me?.org?.licence?.imagesPerMonth) || 0;
-  S.usage = cap ? { cap, used: Number(me.org.usage?.imagesThisMonth) || 0 } : null;
+  const L = me?.org?.licence, cap = Number(L?.photos) || 0;
+  S.usage = cap ? { cap, used: Number(me.org.usage?.photosUsed) || 0, until: L.validUntil, ended: !!L.ended } : null;
   renderUsage();
+  if (me?.org && me.user?.role !== 'admin') {
+    if ($('planChip')) $('planChip').textContent = planText(L);   // renewed or changed since the sign-in
+    setEnded(L?.endedMessage || '');
+  }
 }
+/** Run needs an open order and a plan that has not ended. */
+const canRun = () => !S.ended && !!S.det?.orderId && ['order', 'form', 'images', 'report'].includes(S.det.page);
 function renderUsage() {
   const u = S.usage, chip = $('usage'), box = $('usageBox');
   if (!u) { chip.hidden = true; $('usageSec').hidden = true; return; }
   const n = x => x.toLocaleString('en-US'), left = Math.max(0, u.cap - u.used), pct = Math.min(100, Math.round(u.used / u.cap * 100));
-  const now = new Date(), reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toLocaleDateString([], { day: 'numeric', month: 'short' });
+  const valid = !u.until ? '' : u.ended ? `Plan ended ${planDay(u.until)}.` : `Valid until ${planDay(u.until)}.`;
   const level = left === 0 ? 'out' : left < u.cap * 0.1 ? 'low' : '';
   chip.hidden = false; chip.className = `usage ${level}`;
   chip.textContent = left === 0 ? 'No photos left' : `${n(left)} photos left`;
-  chip.title = `${n(u.used)} of ${n(u.cap)} photos used this month. Resets ${reset}.`;
+  chip.title = `${n(u.used)} of ${n(u.cap)} photos used. ${valid}`.trim();
   $('usageSec').hidden = false; box.className = `usage-box ${level}`;
   box.innerHTML = `<div class="ub-hd"><b>${n(u.used)}</b><span>of ${n(u.cap)} used</span><span class="ub-left">${left === 0 ? 'None left' : `${n(left)} left`}</span></div>
-    <div class="ub-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${u.cap}" aria-valuenow="${u.used}" aria-label="Photos used this month"><i style="width:${pct}%"></i></div>
-    <div class="small muted">Resets ${esc(reset)}. A photo counts once; re-running an order is free.</div>`;
+    <div class="ub-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${u.cap}" aria-valuenow="${u.used}" aria-label="Photos used"><i style="width:${pct}%"></i></div>
+    <div class="small muted">${valid ? esc(valid) : ''}${u.ended ? '' : ' A photo counts once; re-running an order is free.'}</div>`;
 }
 
 function initSignIn() {
@@ -210,10 +220,11 @@ async function refreshTab() {
   S.det = det;
   if (det.script) S.ezScript = det.script;   // remembered for links opened while the tab shows another page
   const onOrder = !!det.orderId && ['order', 'form', 'images', 'report'].includes(det.page);
-  $('btnRun').disabled = !onOrder;
+  $('btnRun').disabled = !canRun();
   // guidance for other pages is in the page bar; this line only carries problems
   $('hint').className = 'hint small err';
-  $('hint').textContent = onOrder ? orderHint() : '';
+  $('hint').textContent = '';
+  if (onOrder) showOrderHint();
   const pageKey = [det.page, det.orderId, det.formId].join(':'), changed = S.pageKey !== null && S.pageKey !== pageKey;
   S.pageKey = pageKey;
   if (changed) S.present = {};   // field presence belongs to the page we just left
@@ -245,17 +256,23 @@ function orderHint() {
   const p = S.prep && S.prep.orderId === S.det?.orderId ? S.prep : null;
   return p?.state === 'error' ? `Couldn't get the order ready (${p.error}). It will be read when you press Run AI review.` : '';
 }
-/** Not enough of the month's photos left for this order (checked once the order is ready, and when Run is refused). */
+/** Not enough of the plan's photos left for this order (checked once the order is ready, and when Run is refused). */
 const limitFor = orderId => (S.allow?.orderId === orderId && S.allow.limited && !S.allow.enough ? S.allow.message : '');
 function showOrderHint() {
   if (S.running || !S.det?.orderId) return;
   const limit = limitFor(S.det.orderId);
-  $('hint').className = limit ? 'hint small limit' : 'hint small err';
-  $('hint').innerHTML = limit ? `<b>Not enough photos left this month</b><span>${esc(limit)}</span>` : esc(orderHint());
+  $('hint').className = S.ended || limit ? 'hint small limit' : 'hint small err';
+  $('hint').innerHTML = S.ended ? `<b>Your plan has ended</b><span>${esc(S.ended)}</span>`
+    : limit ? `<b>Not enough photos left in your plan</b><span>${esc(limit)}</span>` : esc(orderHint());
 }
 async function checkAllowance(orderId) {
   const al = await send({ type: 'API', method: 'GET', path: `/v1/orders/${orderId}/photo-allowance` }).catch(() => null);
-  if (al) { S.allow = { orderId, ...al }; showOrderHint(); }
+  if (al) { S.allow = { orderId, ...al }; setEnded(al.ended ? al.message : ''); }
+}
+/** The plan's last day has passed (message) or not (''): Run is off until it is renewed. */
+function setEnded(message) {
+  S.ended = message; showOrderHint();
+  if (!S.running) $('btnRun').disabled = !canRun();
 }
 async function prepare(orderId) {
   if (S.demo || !S.tab || (S.prep?.orderId === orderId && S.prep.state !== 'error')) return;
@@ -305,12 +322,14 @@ async function run() {
     setConn('online', 'Online');
   } catch (e) {
     const active = Object.entries(S.steps).find(([, v]) => v.state === 'active')?.[0] || 'scrape';
-    if (e.code === 'IMAGE_LIMIT') {   // the plan's photos for the month: say so plainly, next to Run
+    if (e.code === 'LICENCE_EXPIRED') {   // the plan ended while the panel was open
+      S.ended = e.message; setConn('online', 'Online'); step('analyze', 'Not started: your plan has ended', { err: true });
+    } else if (e.code === 'IMAGE_LIMIT') {   // the plan's photos are used up: say so plainly, next to Run
       S.allow = { orderId, limited: true, enough: false, message: e.message }; setConn('online', 'Online');
-      step('analyze', 'Not started: not enough photos left this month', { err: true });
+      step('analyze', 'Not started: not enough photos left in your plan', { err: true });
     } else { setConn('error', 'Review failed'); step(active, friendlyError(e), { err: true }); }
   }
-  finally { S.running = false; $('btnRun').disabled = !(S.det.orderId); showOrderHint(); refreshUsage(); if (S.allow?.orderId === orderId && S.allow.enough !== false) checkAllowance(orderId); }
+  finally { S.running = false; $('btnRun').disabled = !canRun(); showOrderHint(); refreshUsage(); if (S.allow?.orderId === orderId && S.allow.enough !== false) checkAllowance(orderId); }
 }
 
 function onMessage(msg) {

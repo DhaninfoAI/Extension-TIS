@@ -5,7 +5,8 @@
 > handling), sign-in card in the side panel. Tests: `backend/test/auth.mjs` (39 checks).
 > 2026-11-10: **a seat = one computer signed in to the extension** (not one person); dashboard sign-ins are free; the
 > customer's operator sees the signed-in computers on the dashboard and can sign any one out.
-> 2026-11-05: customers are charged by **photos**: each plan has a fixed number of photos per month.
+> 2026-11-05: customers are charged by **photos**. **Since 2026-12-28 a plan is one total of photos to use up to its
+> valid-until date; there is no monthly reset** (before: photos per month).
 
 ## 1. Recommended licence model
 
@@ -13,44 +14,55 @@ SmartFill is a hosted service: every review runs on **our** backend (the AI and 
 therefore the only place a licence has to be enforced. No licence keys inside the extension, nothing a customer can
 copy or patch out.
 
-**Customers are charged by photos.** Each **plan** has a fixed number of photos per month; the customer picks a
+**Customers are charged by photos.** Each **plan** has one total of photos, used any time up to the valid-until date; the customer picks a
 plan, and their licence gets that plan's photos and seats. One licence per customer organisation:
 
 | Limit | What it means | Why |
 |---|---|---|
 | **Plan** | from the plan list (Trial, Starter, Professional, Enterprise… names, photo amounts, seats and a price note are editable in the dashboard → Customers & licences → Plans) | what was sold; shows on the customer's dashboard and in the extension |
-| **Photos per month** | taken from the plan (can be set differently for one customer, e.g. a top-up) | **what they pay for**; photos are also where most of our AI cost is (vision) |
+| **Total photos** | for the whole plan period, no monthly reset; taken from the plan (can be set differently for one customer; a top-up = raise the total; 0 = no limit) | **what they pay for**; photos are also where most of our AI cost is (vision) |
 | **Seats** | taken from the plan (can be changed per customer): computers signed in to the extension at once | caps how many computers use SmartFill, however many logins the customer has |
-| **Valid until** | expiry date; suspended or expired → nobody of that customer can sign in or review | renewals, unpaid invoices |
+| **Valid until** | the last day new reviews run (its whole day, US Eastern, `PLAN_TZ`); empty = never ends. After it: no Run or re-run, but sign-in, the dashboard and past reviews keep working. Suspended → nobody of that customer gets in | renewals, unpaid invoices |
 
-**How photos are counted** (`imagesThisMonth` in `backend/lib/auth.mjs`):
-- A photo counts **once, the first time the AI reviews it** for that customer in the calendar month (meter resets on
-  the 1st, UTC).
-- Re-running a review, or reviewing the same order again later, reuses the saved photo results: **not counted again**.
-  A re-made result after one of our prompt/model upgrades keeps its first date, so the customer is never charged for
-  our changes.
+**How photos are counted** (`photosUsed` in `backend/lib/auth.mjs`):
+- A photo counts **once, the first time the AI reviews it** for that customer, from the plan's **start** (`licence.startsAt`).
+- Re-running a review, or reviewing the same order again later, reuses the saved photo results: **not counted again**,
+  also after a renewal. A re-made result after one of our prompt/model upgrades keeps its first date, so the customer is
+  never charged for our changes.
+- **Admin reviews are never charged** (2026-12-28): photos an admin's review looks at first are marked `byAdmin` and stay
+  free, also when the customer re-runs the order. Admins get no licence or usage with their sign-in, so the extension
+  shows them no photo count.
 - Practice mode (no AI) reviews no photos and counts nothing.
 - Before a review starts, the backend counts the order's photos that still need the AI. If they don't fit in what is
-  left this month, the review is refused (402 `IMAGE_LIMIT`, with `details: {need, left, cap, resetsOn}`): "This order
-  has 49 new photos for the AI to review, but only 2 of your plan's 5,000 photos are left this month. The allowance
-  resets on Dec 1. Ask your administrator for more photos. Orders already reviewed can still be re-run." Raise the
-  customer's photos (Edit) or move them to a bigger plan and they can continue at once.
-- **Reset photos used (2026-11-11, admins)**: dashboard → Customers & licences → Edit → "Reset photos used to 0"
-  (click twice) or `PATCH /v1/admin/orgs/{id} {resetPhotoCount:true}`. Sets `licence.usageResetAt`; only photos first
-  reviewed after it count this month (shown as "counted since …"). Photos reviewed before stay free when re-run; a new
-  month starts from 0 anyway.
+  left, the review is refused (402 `IMAGE_LIMIT`, `details: {need, left, cap}`): "This order has 49 new photos for the
+  AI to review, but only 2 of your plan's 5,000 photos are left. Ask your administrator for more photos. Orders already
+  reviewed can still be re-run."
+- After the last day a review or re-run is refused (403 `LICENCE_EXPIRED`): "Your plan ended on Dec 31, 2026. Contact
+  your administrator to renew it. Past reviews stay available."
+- **Renew** (admins): dashboard → Customers & licences → Edit → set Total photos and Valid until → "Renew plan" (click
+  twice), or `PATCH /v1/admin/orgs/{id} {renew:true, licence:{photos, validUntil}}`. The plan starts now and photos used
+  goes back to 0; photos left over are not carried over.
+- **Delete customer** (2026-12-28, admins): Edit → "Delete customer" (click twice) or `DELETE /v1/admin/orgs/{id}`. Only an
+  empty customer (no users, no review data; never `tis`); others can be suspended.
+- **Start date** (Edit): an earlier day counts the photos reviewed since then; a future day is refused.
+- **Reset photos used** (2026-11-11, admins): Edit → "Reset photos used to 0" (click twice) or `{resetPhotoCount:true}`.
+  Sets `licence.usageResetAt`; the start date stays (shown as "counted since …").
+- **Conversion (2026-12-28)**: at start-up the server turns `imagesPerMonth` / `expiresAt` into `photos` / `startsAt` /
+  `validUntil` once. The count carries on (from the 1st of that month, or a later reset). **The total starts as the old
+  monthly amount: set each customer's real total after the update.** The server still sends the old names too, for
+  extension versions up to 1.0.7. Going back to an older server version would lose the dates and custom totals.
 - **The reviewer is told before Run (2026-11-11)**: once an order is ready, the panel asks
-  `GET /v1/orders/{id}/photo-allowance` (`{limited, cap, used, left, need, enough, resetsOn, message}`; admins and
-  practice mode: `{limited:false}`) and, if it doesn't fit, shows a red **"Not enough photos left this month"** notice
+  `GET /v1/orders/{id}/photo-allowance` (`{limited, cap, used, left, need, enough, message}`, or `{limited:false, ended:true, message}` after the last day; admins and
+  practice mode: `{limited:false}`) and, if it doesn't fit, shows a red **"Not enough photos left in your plan"** notice (or "Your plan has ended", with Run disabled)
   under Run AI review. A refused Run shows the same notice and marks the AI review step "Not started: not enough photos
-  left this month". The photos-left meter refreshes after every Run.
+  left in your plan". The photos-left meter refreshes after every Run.
 
 Suggested commercial shape (the numbers are yours to set; the starting plans are placeholders):
-- **Monthly or annual subscription per plan** = a photo bundle (e.g. 5,000 / 15,000 / 50,000 photos per month) with
+- **Monthly or annual subscription per plan** = a photo bundle (one total for the period, e.g. 60,000 for a year) with
   seats included. Size it from the customer's volume: the sandbox orders have 38–72 photos each (≈ 55 on average),
   so 5,000 photos ≈ 90 orders a month.
-- **Top-ups / overage**: sell extra photo packs (raise "Photos / month" for that customer) or move them up a plan.
-  The admin dashboard shows each customer's photos this month and AI cost this month, so the margin per photo is
+- **Top-ups / overage**: sell extra photo packs (raise "Total photos" for that customer) or move them up a plan.
+  The admin dashboard shows each customer's photos used and AI cost this month, so the margin per photo is
   visible (AI cost per photo ≈ cost per order ÷ photos per order).
 - **Trial**: 30 days on the Trial plan (the default organisation starts like this).
 - **Self-hosted option** (only if a customer insists on running the backend themselves): a signed licence file
@@ -96,9 +108,8 @@ organisation on the Trial plan (500 photos/month, 2 seats, valid until 2026-12-0
 ### Running low on photos (2026-12-16)
 
 Fewer than 500 photos left (`LOW_PHOTO_ALERT`) → the organisation's active customer users get one email
-and the Boost team (`ALERT_EMAILS`) a separate internal one, once a month (see `backend/lib/photo-alerts.mjs`). The
-customer email shows photos left / used in current plan / plan only, nothing internal. Neither email shows a reset date
-(next phase: custom end dates, photos added instead of a monthly reset).
+and the Boost team (`ALERT_EMAILS`) a separate internal one, once per plan period (see `backend/lib/photo-alerts.mjs`). The
+customer email shows photos left / used in current plan / plan only, nothing internal.
 
 ## 2. Accounts and roles
 
@@ -110,6 +121,16 @@ customer email shows photos left / used in current plan / plan only, nothing int
 Customers' data is separated by organisation: a customer can only read snapshots, reviews, photos and dashboard
 figures of their own organisation (`orgId` on every snapshot, review, feedback and outcome). Older data without an
 `orgId` belongs to the default organisation `tis`.
+
+**Admins are apart from every customer (2026-12-28).** They belong to our own organisation `boost` (`ADMIN_ORG`, "Boost":
+no plan, no limits, not in the customer list), whatever customer is picked when the account is made; a customer login
+can't be put there.
+- An admin's reviews, Apply/Dismiss decisions and added recommendations are never in a customer's dashboard, order list,
+  photo count or panel, and the admin's panel opens only the admin's own reviews (the dashboard still shows all).
+- An admin opening a customer's order leaves it the customer's. An order only an admin opened goes to the first customer
+  who opens it.
+- The AI's saved photo results are shared per order, so photos an admin looked at first stay free for the customer.
+- The first start of the new server moves existing admins and their work out of the customer (`ensureAdminOrg`).
 
 ## 3. Tokens
 
@@ -135,7 +156,7 @@ dashboard). Computers (any signed-in user; customers only their own organisation
 latest review in detail (Orders tab → click the order number; customers only their organisation's orders, admins also
 AI cost per step, models, how each step ran and every run). Errors a customer can see are written for them:
 `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `SEAT_LIMIT`, `LICENCE_EXPIRED`, `ORG_SUSPENDED`, `IMAGE_LIMIT` (402).
-Plans: `GET /v1/admin/plans`, `PUT /v1/admin/plans {plans:[{name, imagesPerMonth, seats, price}]}` (admin).
+Plans: `GET /v1/admin/plans`, `PUT /v1/admin/plans {plans:[{name, photos, seats, price}]}` (admin).
 
 ## 3b. Customer brand and platform (2026-11-11)
 
@@ -152,11 +173,11 @@ SmartFill is Boost's product; TIS is its first customer. Each organisation has:
 
 - **Extension**: sign-in card when nobody is signed in (email, password, optional name for this computer); Settings
   shows the person, organisation, "This computer: QC desk 2", licence ("Starter · until … · 1,240 of 5,000 photos
-  this month") and **Sign out**. Customers' review responses are stripped
+  used") and **Sign out**. Customers' review responses are stripped
   of usage, cost, models, engines, fallback reasons and the internal score on the server.
 - **Dashboard** (`/dashboard`): customers see Overview (orders reviewed, must-fix found, missed hazards, fixes
   applied, review time, orders per day, findings by area, frequent issues), Orders, Inspectors, Licence & team
-  (seats in use, photos this month, valid until, **Computers signed in** with Sign out, team).
+  (seats in use, photos used, valid until, **Computers signed in** with Sign out, team).
   Admins additionally see AI usage & cost (cost per order/day/step/model, tokens, fallbacks), Customers &
   licences (edit seats, allowance, expiry, suspend), Users (create, disable, new password, sign out), and cost /
   token / model columns on Orders.
@@ -178,7 +199,7 @@ data keyed by order number only, dev token and dev pages open, seat gaps, tokens
    `apiBase` and `manifest.json` `host_permissions` at that address.
 2. `.env`: `ALLOW_DEV_TOKEN=0`, a long random `JWT_SECRET`, `ADMIN_EMAIL` + `ADMIN_PASSWORD` for the first admin
    (remove the password after the first start).
-3. Sign in at `/dashboard` as admin → **Customers & licences** → **Plans**: set your real plans (photos per month,
+3. Sign in at `/dashboard` as admin → **Customers & licences** → **Plans**: set your real plans (total photos,
    seats, price); then set the customer's plan (photos and seats follow; override if needed),
    valid-until → **Users**: create their people (temporary passwords, shared privately).
 4. Restrict CORS to the extension id and the dashboard origin (today the server echoes any origin).

@@ -182,7 +182,7 @@ Plus a separate **web admin** for TIS managers (rules, hazard library, analytics
   the building counts differ. The "Explain each change…" line and the "From TIS's pricing guide…" line under Pricing
   were removed.
 - **Settings** (2026-11-10): a panel under the gear (closes on ✕, outside click, Esc): profile card with initials,
-  name, email · organisation and plan chip; Photos this month (used of plan, left, bar, reset date); Appearance switch
+  name, email · organisation and plan chip; Photos used (used of the plan's total, left, bar, valid until; no monthly reset since 2026-12-28); Appearance switch
   System / Light / Dark with icons; footer with the version and Sign out (hidden for the developer token).
 - **Photos left** (2026-11-10): footer chip "N photos left" (amber < 10 %, red at 0) with a "used of plan, resets"
   tooltip; Settings shows the same as a bar. From `/v1/auth/me`, refreshed on open, after each review, every 5 min.
@@ -229,14 +229,16 @@ Plus a separate **web admin** for TIS managers (rules, hazard library, analytics
   the AI's comment findings and comment drafts: the reviewer writes comments) and the narrative **suggested rewrite**
   (panel, viewer and backend: the narrative step now only lists issues; the reviewer edits the text in EZ).
 - **Sign-in** (2026-11-05, `LICENSING.md`): a sign-in card when nobody is signed in (email + password; friendly
-  messages for wrong password, locked account, all seats in use, licence expired); Settings shows the person,
-  organisation, licence (plan · valid until · photos used of the plan's photos this month) and Sign out. A session that ends (expired licence,
+  messages for wrong password, locked account, all seats in use, organisation paused); Settings shows the person,
+  organisation, licence (plan · valid until · photos used of the plan's total) and Sign out. A session that ends (suspended organisation,
   disabled user, signed out elsewhere) brings the sign-in card back.
-- **Photo allowance notice** (2026-11-11): when the order's new photos don't fit in what is left of the month, a red
-  "Not enough photos left this month" box under Run AI review gives the numbers, the reset date and "ask your
+- **Photo allowance notice** (2026-11-11): when the order's new photos don't fit in what is left of the plan, a red
+  "Not enough photos left in your plan" box under Run AI review gives the numbers and "ask your
   administrator"; shown as soon as the order is ready and again if Run is refused.
+- **Plan ended** (2026-12-28): after the valid-until day Run AI review is disabled with a red "Your plan has ended" box
+  (date, contact your administrator); past reviews stay open. A renewal is picked up within 5 minutes, without a reload.
 - **Settings → Dashboard** (2026-11-11): "Open the SmartFill dashboard" opens `<apiBase>/dashboard` in a new tab,
-  with a line on what it shows (seats, computers signed in, photos this month, reviews).
+  with a line on what it shows (seats, computers signed in, photos used, reviews).
 - **Branding** (2026-11-11): header = Boost star + "SmartFill" when signed out (and when the organisation has no
   logo); after sign-in the customer's logo (light/dark) + "SmartFill". The footer keeps the Boost logo. If the
   organisation's platform is not supported by this version: a "SmartFill can't open here yet" card instead of the
